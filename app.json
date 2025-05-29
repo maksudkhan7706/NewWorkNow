@@ -1,0 +1,13 @@
+{
+  "name": "WorkNow",
+  "version": "1.0.0",
+  "ios": {
+    "package": "com.laveshk.worknow"
+  },
+  "android": {
+    "package": "com.laveshk.worknow"
+  },
+  "extra": {
+    "apiUrl": "http://13.60.44.225:6666"
+  }
+}
