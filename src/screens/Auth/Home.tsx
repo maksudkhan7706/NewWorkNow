@@ -28,7 +28,11 @@ const HomeScreen = () => {
         <View style={styles.centeredContent}>
           {/* Logo */}
           <View style={styles.logoContainer}>
-            <Text style={styles.logo}>worknow</Text>
+          <Image
+              resizeMode="contain"
+              source={require('../../../assets/images/workNowImg.png')}
+              style={styles.workNowImage}
+            />
           </View>
 
           {/* Title */}
@@ -52,7 +56,7 @@ const HomeScreen = () => {
                 marginTop: 10
               }}>
               <Text style={styles.cardText}>Gig Listers</Text>
-              <AntDesign name="right" size={width * 0.06} color="black" />
+              <AntDesign name="right" size={width * 0.06} color="white" />
             </View>
           </TouchableOpacity>
 
@@ -74,7 +78,7 @@ const HomeScreen = () => {
                 marginTop: 10
               }}>
               <Text style={styles.cardText}>Gig Seekers</Text>
-              <AntDesign name="right" size={width * 0.06} color="black" />
+              <AntDesign name="right" size={width * 0.06} color="white" />
             </View>
           </TouchableOpacity>
         </View>
@@ -132,6 +136,10 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: "#fff",
     // paddingVertical: 10,
+  },
+  workNowImage: {
+    height: 100,
+    width: 250,
   },
 });
 

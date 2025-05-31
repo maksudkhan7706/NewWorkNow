@@ -24,7 +24,7 @@ const AuthWrapper = ({ children }: AuthWrapperProps) => {
     >
       <ScrollView contentContainerStyle={styles.scrollContainer}>
         <TouchableOpacity style={styles.backButton}>
-          <BackArrow redirectUrl={"/"}></BackArrow>
+          <BackArrow/>
         </TouchableOpacity>
         <View>{children}</View>
       </ScrollView>

@@ -6,15 +6,14 @@ import { Dimensions, TouchableOpacity, View } from "react-native";
 const { width } = Dimensions.get("window"); // Get screen dimensions
 
 type BackArrowProps = {
-  redirectUrl: string;
 };
 
-const BackArrow: React.FC<BackArrowProps> = ({ redirectUrl }) => {
+const BackArrow: React.FC<BackArrowProps> = ({  }) => {
   const navigation = useNavigation();
 
   return (
     <View>
-      <TouchableOpacity onPress={() => navigation.navigate(redirectUrl)}>
+      <TouchableOpacity onPress={() => navigation.goBack()}>
         <Ionicons name="arrow-back" size={width * 0.06} color="black" />
       </TouchableOpacity>
     </View>
