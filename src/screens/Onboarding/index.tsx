@@ -1,15 +1,20 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import UserOnboarding from "./UserOnboardingScreen";
 
-const Index = () => {
+import Typography from "@/components/ui/Typography";
+
+const UserOnboarding = () => {
   return (
-    <View>
-      <UserOnboarding/>
+    <View style={styles.container}>
+      <Typography>This is on boarding page</Typography>
     </View>
   );
 };
 
-const styles = StyleSheet.create({});
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+});
 
-export default Index;
+export default UserOnboarding;

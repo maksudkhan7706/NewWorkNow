@@ -1,147 +1,142 @@
-import React, { useState, useRef } from "react";
+import React from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   Dimensions,
-  TextInput,
 } from "react-native";
-import {  useRoute } from "@react-navigation/native";
-import { useForm } from "react-hook-form";
+import { NavigationProp, useNavigation, useRoute } from "@react-navigation/native";
+import { OtpInput } from 'react-native-otp-entry';
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+
+import AuthWrapper from "@/components/wrapper/AuthWrapper";
+import SocialsLogin from "@/components/Socials";
+import Loading from "@/components/ui/Loading";
+import Typography from "@/components/ui/Typography";
+
 import {
-  verifyOtp,
-  VerifyOtp,
-} from "../../../utils/validations/formValidation/userAuth";
-import AuthWrapper from "../../../components/wrapper/AuthWrapper";
+  verifyOtp as verifyOtpSchema,
+} from "@/utils/validations/formValidation/userAuth";
+import { RootStackParamList } from "@/utils/intefaces";
+
 import {
   useLoginWithOtpMutation,
   useVerifyOtpMutation,
-} from "../../../services/user.Service";
-import SocialsLogin from "../../../components/Socials";
-import Loading from "../../../components/ui/Loading";
+} from "@/services/user.Service";
 
 const { width, height } = Dimensions.get("window");
 
-type ErrorType = {
-  status: number;
-  message: string;
+type RouteParams = {
+  email?: string;
+  purpose?: string;
 };
 
 const LoginWithPhone = () => {
   const [
     verifyOtpMutation,
-    { data, isSuccess, isError, isLoading: isVerifyOtpLoading, error },
+    { isLoading: isVerifyOtpLoading },
   ] = useVerifyOtpMutation();
   const [loginWithOtp, { isLoading: isOtpLoading }] = useLoginWithOtpMutation();
   const isLoading = isVerifyOtpLoading || isOtpLoading;
+
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const route = useRoute();
+  const { email = "", purpose = "JobSeekers" } = route.params as RouteParams;
+
   const {
+    control,
+    handleSubmit,
+    clearErrors,
+    getValues,
     setError,
     formState: { errors },
-  } = useForm<VerifyOtp>({
-    resolver: zodResolver(verifyOtp),
+  } = useForm({
+    resolver: zodResolver(verifyOtpSchema),
+    defaultValues: { otp: "" },
   });
-  const [otpError, setOtpError] = useState<Partial<ErrorType>>();
-  const [otp, setOtp] = useState<string[]>(new Array(6).fill(""));
-  const refInputs = useRef<TextInput[]>([]);
-  const router = useRoute();
-
-  const purpose = router.params?.purpose || "JobSeekers";
-  const email = router.params?.email || "";
-
-
-  const handleChangeText = (text: string, index: number) => {
-    if (text.length <= 1) {
-      const newOtp = [...otp];
-      newOtp[index] = text;
-      setOtp(newOtp);
-
-      // Automatically focus next input
-      if (text && index < otp.length - 1) {
-        refInputs.current[index + 1]?.focus();
-      }
-    }
-  };
 
   const onSubmit = async () => {
     try {
-      const otpValue = otp.join("");
-      const payload = { otp: parseInt(otpValue), email: email as string };
+      const otpValue = getValues("otp");
+      const payload = { otp: parseInt(otpValue), email };
       const response = await verifyOtpMutation(payload).unwrap();
       if (response.success) {
-        router.push("/(onboarding)/UserOnboardingScreen");
+        navigation.navigate("UserOnboardingScreen");
       }
     } catch (err: any) {
       if (err?.status === 404) {
-        setOtpError({ status: 404, message: "Invalid OTP entered" });
+        setError("otp", { type: "manual", message: "Invalid OTP entered" });
       } else if (err?.status === 410) {
-        setOtpError({ status: 410, message: "OTP expired" });
+        setError("otp", { type: "manual", message: "OTP expired" });
       } else {
-        setOtpError({ status: 500, message: "Internal server error" });
+        setError("otp", { type: "manual", message: "Internal server error" });
       }
     }
   };
 
-  // Resend OTP logic
   const resendOtp = async () => {
     try {
       const response = await loginWithOtp({ email }).unwrap();
       if (response.success) {
-        setOtpError(undefined); // Reset any existing errors
+        clearErrors(); // Clear any error messages
       }
-    } catch (err: any) {
-      console.error("Error resending OTP:", err);
+    } catch (err) {
+      console.error("Resend OTP error:", err);
     }
   };
 
   return (
     <View style={{ flex: 1 }}>
       <AuthWrapper>
-        <Text style={styles.title}>
+        <Typography style={styles.title}>
           Sign in to your Account as
-          {purpose === "JobSeekers" ? "Gig seeker" : "Gig Lister"}
-        </Text>
+          {purpose === "JobSeekers" ? " Gig seeker" : " Gig Lister"}
+        </Typography>
 
         <View style={styles.container}>
-          <Text style={styles.label}>
-            Enter OTP sent to your
-            {email ? ` email ${email}` : " phone +91 9828098280"}
-          </Text>
-          <View style={styles.otpContainer}>
-            {otp.map((_, index) => (
-              <TextInput
-                key={index}
-                style={styles.input}
-                keyboardType="number-pad"
-                maxLength={1}
-                value={otp[index]}
-                onChangeText={(text) => handleChangeText(text, index)}
-                ref={(input) => (refInputs.current[index] = input!)}
-              />
-            ))}
-          </View>
-        </View>
+          <Typography style={styles.label}>
+            Enter OTP sent to your {email ? `email ${email}` : " phone"}
+          </Typography>
 
-        {otpError?.status && (
-          <Text style={styles.errorText}>{otpError.message}</Text>
-        )}
+          <Controller
+            control={control}
+            name="otp"
+            render={({ field: { onChange, value } }) => (
+              <OtpInput
+                numberOfDigits={6}
+                placeholder="******"
+                onTextChange={onChange}
+                type="numeric"
+              />
+            )}
+          />
+          {errors.otp?.message && (
+            <Text style={styles.errorText}>{errors.otp.message}</Text>
+          )}
+        </View>
 
         <TouchableOpacity
           style={styles.loginButton}
-          onPress={onSubmit}
+          onPress={handleSubmit(onSubmit)}
           disabled={isLoading}
         >
-          <Text style={styles.loginButtonText}>Verify</Text>
+          <Typography style={styles.loginButtonText}>Verify</Typography>
         </TouchableOpacity>
 
-        {otpError?.status === 410 && (
+        {errors.otp?.message === "OTP expired" && (
           <TouchableOpacity style={styles.resendButton} onPress={resendOtp}>
             <Text style={styles.resendButtonText}>Resend OTP</Text>
           </TouchableOpacity>
         )}
 
-        <SocialsLogin purpose={purpose} />
+        <SocialsLogin
+          noAccounctStyle={{
+            marginTop: height * 0.22,
+          }}
+          purpose={purpose}
+        />
       </AuthWrapper>
 
       {isLoading && (
@@ -163,28 +158,29 @@ const styles = StyleSheet.create({
     textAlign: "left",
     marginBottom: height * 0.005,
     color: "#15443F",
-    paddingHorizontal: "2%",
     marginVertical: height * 0.11,
   },
   loadingOverlay: {
-    backgroundColor: "rgba(0, 0, 0, 0.5)", // Semi-transparent black
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
     justifyContent: "center",
     alignItems: "center",
-    zIndex: 10, // Ensure it appears above all other components
+    zIndex: 10,
   },
   loginButton: {
     backgroundColor: "#FFB300",
-    paddingVertical: height * 0.02,
+    height: 48,
     borderRadius: width * 0.02,
+    justifyContent: "center",
     alignItems: "center",
     marginBottom: height * 0.01,
+    marginTop: 10,
   },
   loginButtonText: {
     color: "black",
     fontSize: width * 0.045,
   },
   resendButton: {
-    backgroundColor: "#FF6347", // Red color for resend button
+    backgroundColor: "#FF6347",
     paddingVertical: height * 0.02,
     borderRadius: width * 0.02,
     alignItems: "center",
@@ -195,9 +191,7 @@ const styles = StyleSheet.create({
     fontSize: width * 0.045,
   },
   container: {
-    padding: 10,
-    marginTop: 30,
-    marginBottom: 10,
+    marginTop: 20,
     alignItems: "center",
   },
   label: {
@@ -205,24 +199,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#4A4A4A",
   },
-  otpContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  input: {
-    width: 50,
-    height: 50,
-    borderWidth: 1,
-    borderRadius: 10,
-    borderColor: "#E0E0E0",
-    textAlign: "center",
-    fontSize: 18,
-    marginHorizontal: 4,
-    backgroundColor: "#F5F5F5",
-  },
   errorText: {
     color: "red",
-    marginTop: 5,
+    textAlign: "center",
+    marginTop: 10,
+  },
+  underlineStyleBase: {
+    width: 40,
+    height: 45,
+    borderWidth: 1,
+    borderColor: "#ccc",
+    color: "#000",
+  },
+  underlineStyleHighLighted: {
+    borderColor: "#000",
   },
 });
 

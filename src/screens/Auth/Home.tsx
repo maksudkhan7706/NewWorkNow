@@ -1,23 +1,26 @@
+import AntDesign from 'react-native-vector-icons/AntDesign';
+import { useNavigation } from '@react-navigation/native';
 import React from 'react';
 import {
   SafeAreaView,
   ScrollView,
   View,
-  Text,
   Image,
   TouchableOpacity,
   Dimensions,
   StyleSheet,
-  StatusBar,
+  ImageBackground,
 } from 'react-native';
-import {useNavigation} from '@react-navigation/native';
-import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-const {width} = Dimensions.get('window');
-import AntDesign from 'react-native-vector-icons/AntDesign';
-import Typographic from '../../../components/ui/Typographic';
+
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
+import Typography from '@/components/ui/Typography';
+import BlurContainer from '@/components/BlurContainer';
+
+const { width } = Dimensions.get('window');
 
 type AuthStackParamList = {
-  LoginScreen: {purpose: string};
+  LoginScreen: { purpose: string };
   LoginWithPhone: undefined;
 };
 
@@ -27,68 +30,58 @@ const HomeScreen = () => {
   >();
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor={'#FCA921'} barStyle={'dark-content'} />
-      <ScrollView contentContainerStyle={styles.scrollContentContainer}>
-        <View style={styles.centeredContent}>
-          {/* Logo */}
-          <View style={styles.logoContainer}>
-            <Image
-              resizeMode="contain"
-              source={require('../../../assets/images/workNowImg.png')}
-              style={styles.workNowImage}
-            />
-          </View>
-          <Typographic fontSize={26} style={{marginBottom: 20}}>
-            Are You?
-          </Typographic>
-          {/* Gig Listers Button */}
-          <TouchableOpacity
-            style={styles.card}
-            onPress={() => {
-              navigation.navigate('LoginScreen', {purpose: 'JobLister'});
-            }}
-          >
-            <Image
-              source={require('../../../assets/images/hiringImage.png')}
-              style={styles.image}
-            />
-            <View style={styles._CardContainer}>
-              <Typographic fontSize={18}>Gig Listers</Typographic>
-              <AntDesign name="right" size={width * 0.06} color="#15443F" />
-            </View>
-          </TouchableOpacity>
-
-          {/* Gig Seekers Button */}
-          <TouchableOpacity
-            style={styles.card}
-            onPress={() => {
-              navigation.navigate('LoginScreen', {purpose: 'JobSeekers'});
-            }}
-          >
-            <Image
-              source={require('../../../assets/images/gigSeekerImage.png')}
-              style={styles.image}
-            />
-            <View style={styles._CardContainer}>
-              <Typographic fontSize={18}>Gig Seekers</Typographic>
-              <AntDesign name="right" size={width * 0.06} color="#15443F" />
-            </View>
-          </TouchableOpacity>
+    <BlurContainer>
+      <View style={styles.centeredContent}>
+        {/* Logo */}
+        <View style={styles.logoContainer}>
+          <Image
+            resizeMode="contain"
+            source={require('@/assets/images/workNowImg.png')}
+            style={styles.workNowImage}
+          />
         </View>
-      </ScrollView>
-    </SafeAreaView>
+        <Typography fontSize={26} style={{ marginBottom: 20 }}>
+          Are You?
+        </Typography>
+        {/* Gig Listers Button */}
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => {
+            navigation.navigate('LoginScreen', { purpose: 'JobLister' });
+          }}
+        >
+          <Image
+            source={require('@/assets/images/hiringImage.png')}
+            style={styles.image}
+          />
+          <View style={styles._CardContainer}>
+            <Typography fontSize={18}>Gig Listers</Typography>
+            <AntDesign name="right" size={width * 0.06} color="#15443F" />
+          </View>
+        </TouchableOpacity>
+
+        {/* Gig Seekers Button */}
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => {
+            navigation.navigate('LoginScreen', { purpose: 'JobSeekers' });
+          }}
+        >
+          <Image
+            source={require('@/assets/images/gigSeekerImage.png')}
+            style={styles.image}
+          />
+          <View style={styles._CardContainer}>
+            <Typography fontSize={18}>Gig Seekers</Typography>
+            <AntDesign name="right" size={width * 0.06} color="#15443F" />
+          </View>
+        </TouchableOpacity>
+      </View>
+    </BlurContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  scrollContentContainer: {
-    flexGrow: 1,
-  },
   centeredContent: {
     flex: 1,
     justifyContent: 'center',

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "548472915080",
+    "project_id": "worknow-6d70c",
+    "storage_bucket": "worknow-6d70c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:548472915080:android:5b45f07a32bcea74de0b3d",
+        "android_client_info": {
+          "package_name": "com.laveshk.worknow"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "548472915080-3m3n54lacu62t9bsug3rrroc90ssdh5f.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.laveshk.worknow",
+            "certificate_hash": "6086d05c76f2dc76e21af5dd5f94127cc576308f"
+          }
+        },
+        {
+          "client_id": "548472915080-bse26rnp09hkc6jdni1h8b4atong9at9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAOEx-qUMx8E5JJ65_MRsaw8wkVY-T7c2k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "548472915080-bse26rnp09hkc6jdni1h8b4atong9at9.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -5,22 +5,28 @@ import {
   TouchableOpacity,
   StyleSheet,
   Dimensions,
-  TextInput,
+  Image,
 } from "react-native";
+
 import { CountryPicker } from "react-native-country-codes-picker";
 import { Controller, useForm } from "react-hook-form";
-import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
-const { width, height } = Dimensions.get("window");
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+
+import AuthWrapper from "@/components/wrapper/AuthWrapper";
+import Loading from "@/components/ui/Loading";
+import GoogleSignInButton from "@/components/auth/GoogleLogin";
+import Typography from "@/components/ui/Typography";
+import CustomTextInput from "@/components/ui/CustomTextInput";
+
 import {
   loginWithPhoneSchema,
   UserLoginWithPhoneCredentials,
-} from "../../../utils/validations/formValidation/userAuth";
-import AuthWrapper from "../../../components/wrapper/AuthWrapper";
-import { useLoginMutation } from "../../../services/user.Service";
-import Loading from "../../../components/ui/Loading";
-import FontAwesome from "react-native-vector-icons/FontAwesome";
-import GoogleSignInButton from "../../../components/auth/GoogleLogin";
+} from "@/utils/validations/formValidation/userAuth";
+
+import { useLoginMutation } from "@/services/user.Service";
+
+const { width, height } = Dimensions.get("window");
 
 
 const LoginWithPhone = () => {
@@ -32,6 +38,9 @@ const LoginWithPhone = () => {
     formState: { errors },
   } = useForm<UserLoginWithPhoneCredentials>({
     resolver: zodResolver(loginWithPhoneSchema),
+    defaultValues: {
+      phone_number: "",
+    }
   });
 
   const [countryPickerVisible, setCountryPickerVisible] =
@@ -49,8 +58,7 @@ const LoginWithPhone = () => {
   const onSubmit = async (userData: UserLoginWithPhoneCredentials) => {
     try {
       console.log("Login Successful:", userData);
-    } catch (error) {
-      console.log(error);
+    } catch (error: any) {
       if (error?.status === 400) {
         const errorDetails = error?.data?.message;
         console.error("Error 400:", errorDetails);
@@ -66,78 +74,70 @@ const LoginWithPhone = () => {
     </div>
   ) : (
     <AuthWrapper>
-      <Text style={styles.title}>
+      <Typography style={styles.title}>
         Sign in to your Account as
         {purpose === "JobSeekers" ? "Gig seeker" : "Gig Lister"}
-      </Text>
+      </Typography>
 
-      <Text style={styles.subtitle}>
+      <Typography style={styles.subtitle}>
         Enter your phone and verify OTP to login
-      </Text>
+      </Typography>
 
       <View style={styles.loginOptions}>
-        <Text style={styles.loginOptionsText}>Enter your details</Text>
+        <Typography style={styles.loginOptionsText}>Enter your details</Typography>
         <TouchableOpacity onPress={() => navigation.navigate('LoginScreen')}>
-          <Text style={styles.phoneLink}>Continue with Email</Text>
+          <Typography style={styles.phoneLink}>Continue with Email</Typography>
         </TouchableOpacity>
       </View>
 
       <Controller
         control={control}
-        render={({ field: { onChange, value } }) => (
-          <View style={styles.phoneInputContainer}>
-            <TouchableOpacity
-              onPress={() => setCountryPickerVisible(true)}
-              style={styles.countryCodeContainer}
-            >
-              <Text style={styles.countryCodeText}>{countryCode}</Text>
-            </TouchableOpacity>
-
-            <CountryPicker
-              show={countryPickerVisible}
-              lang="en"
-              inputPlaceholder="Choose your country"
-              initialState={"+91"}
-              style={{
-                modal: {
-                  height: 500,
-                },
-              }}
-              pickerButtonOnPress={(country) => {
-                setCountryCode(country.dial_code);
-                setCountryPickerVisible(false);
-              }}
-              onBackdropPress={() => setCountryPickerVisible(false)}
-            />
-
-            <TextInput
-              style={styles.phoneNumberInput}
-              placeholder="Phone Number"
-              keyboardType="phone-pad"
-              onChangeText={onChange}
-            />
-          </View>
-        )}
         name="phone_number"
-        rules={{
-          required: "Phone number is required",
-          pattern: {
-            value: /^[0-9]{10,15}$/, // Adjust regex to your needs
-            message: "Enter a valid phone number",
-          },
-        }}
+
+        render={({ field: { onChange, value } }) => (
+          <CustomTextInput
+            style={styles.phoneNumberInput}
+            placeholder="Enter Phone Number"
+            keyboardType="phone-pad"
+            onChangeText={onChange}
+            error={errors.phone_number?.message ?? ""}
+            leftIcon={
+              <>
+                <TouchableOpacity
+                  onPress={() => setCountryPickerVisible(true)}
+                  style={styles.countryCodeContainer}
+                >
+                  <Typography style={styles.countryCodeText}>{countryCode}</Typography>
+                </TouchableOpacity>
+
+                <CountryPicker
+                  show={countryPickerVisible}
+                  lang="en"
+                  inputPlaceholder="Choose your country"
+                  inputPlaceholderTextColor={"#ABAAAA"}
+                  initialState={"+91"}
+                  style={{
+                    modal: {
+                      height: 500,
+                    },
+                  }}
+                  pickerButtonOnPress={(country) => {
+                    setCountryCode(country.dial_code);
+                    setCountryPickerVisible(false);
+                  }}
+                  onBackdropPress={() => setCountryPickerVisible(false)}
+                /></>
+            }
+          />
+        )}
       />
-
-      {errors.phone_number && (
-        <Text style={{ color: "red" }}>This is required.</Text>
-      )}
-
+      
       {/* Log In Button */}
       <TouchableOpacity
         style={styles.loginButton}
         onPress={handleSubmit(onSubmit)}
       >
-        <Text style={styles.loginButtonText}>Send OTP</Text>
+        <Typography style={styles.loginButtonText}>Send OTP</Typography>
       </TouchableOpacity>
 
       {/* Or Divider */}
@@ -149,20 +149,27 @@ const LoginWithPhone = () => {
 
       {/* Social Login Buttons */}
       <TouchableOpacity style={styles.socialButton}>
-        <FontAwesome name="google" size={width * 0.06} color="red" />
+        <Image
+          resizeMode="contain"
+          source={require('@/assets/images/google.png')}
+          style={styles.socialImage}
+        />
         <GoogleSignInButton />
       </TouchableOpacity>
-
       <TouchableOpacity style={styles.socialButton}>
-        <FontAwesome name="facebook" size={width * 0.06} color="blue" />
-        <Text style={styles.socialButtonText}>Continue with Facebook</Text>
+        <Image
+          resizeMode="contain"
+          source={require('@/assets/images/facebook_icon.png')}
+          style={styles.socialImage}
+        />
+        <Typography style={styles.socialButtonText}>Continue with Facebook</Typography>
       </TouchableOpacity>
 
       {/* Sign Up Link */}
       <View style={styles.signUpContainer}>
-        <Text style={styles.signUpText}>Don’t have an account? </Text>
+        <Typography style={styles.signUpText}>Don’t have an account? </Typography>
         <TouchableOpacity onPress={() => navigation.navigate('SignupScreen', { purpose })}>
-          <Text style={styles.signUpLink}>Sign Up</Text>
+          <Typography style={styles.signUpLink}> Sign Up</Typography>
         </TouchableOpacity>
       </View>
     </AuthWrapper>
@@ -174,46 +181,49 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: height * 0.025,
+    marginBottom: height * 0.010,
     paddingHorizontal: "2%",
   },
   title: {
     fontSize: width * 0.085,
     fontWeight: "bold",
     textAlign: "left",
-    marginBottom: height * 0.005,
+    marginBottom: height * 0.009,
     color: "#15443F",
     paddingHorizontal: "2%",
     marginVertical: height * 0.11,
   },
   subtitle: {
-    fontSize: width * 0.04,
+    fontSize: 14,
+    fontWeight: '400',
     textAlign: "left",
     marginBottom: height * 0.05,
-    color: "#15443F",
+    color: "#6C7278F",
     paddingHorizontal: "2%",
+    marginTop: 10
   },
   loginOptionsText: {
-    fontSize: width * 0.04,
+    fontSize: 14,
     color: "#15443F",
+    fontWeight: 500
   },
   phoneLink: {
     color: "#15443F",
-    fontWeight: "bold",
-    fontSize: width * 0.04,
+    fontSize: 14,
     textDecorationLine: "underline",
   },
 
   loginButton: {
     backgroundColor: "#FFB300",
-    paddingVertical: height * 0.02,
-    borderRadius: width * 0.02,
+    height: 48,
+    justifyContent: "center",
+    borderRadius: 10,
     alignItems: "center",
-    marginBottom: height * 0.01,
+    marginTop: height * 0.03
   },
   loginButtonText: {
     color: "black",
-    fontSize: width * 0.045,
+    fontSize: 17,
   },
   orContainer: {
     flexDirection: "row",
@@ -232,50 +242,53 @@ const styles = StyleSheet.create({
   socialButton: {
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#C1C7D0",
+    justifyContent: "center",
     borderRadius: width * 0.02,
     paddingVertical: height * 0.015,
     paddingHorizontal: "5%",
     marginBottom: height * 0.02,
     textAlign: "center",
+    backgroundColor: "#ffffff",
+  },
+  socialImage: {
+    height: width * 0.05,
+    width: width * 0.05,
   },
   socialButtonText: {
     marginLeft: width * 0.03,
-    fontWeight: "bold",
-    fontSize: width * 0.045,
+    fontWeight: "600",
+    fontSize: width * 0.040,
     textAlign: "center",
   },
   signUpContainer: {
     flexDirection: "row",
     justifyContent: "center",
-    marginTop: height * 0.03,
+    marginTop: height * 0.20,
     textAlign: "center",
   },
   signUpText: {
     color: "#5E6C84",
     fontSize: width * 0.04,
+    fontWeight: '400'
   },
   signUpLink: {
     color: "#5184EB",
-    fontWeight: "bold",
-    fontSize: width * 0.045,
+    fontSize: width * 0.04,
   },
   phoneInputContainer: {
+    height: 50,
     flexDirection: "row",
     alignItems: "center",
     borderRadius: 10,
     paddingHorizontal: 10,
-    paddingVertical: 12,
     borderWidth: 1,
     borderColor: "#E0E0E0",
     backgroundColor: "#ffffff",
-    marginBottom: height * 0.025,
   },
   countryCodeContainer: {
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     borderRightWidth: 1,
     borderRightColor: "#E0E0E0",
   },

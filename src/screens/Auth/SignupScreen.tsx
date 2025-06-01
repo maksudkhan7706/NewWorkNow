@@ -1,63 +1,75 @@
 import React, { useState } from "react";
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   Dimensions,
 } from "react-native";
+import { useForm, Controller, SubmitHandler } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { CountryPicker } from "react-native-country-codes-picker";
 import Ionicons from "react-native-vector-icons/Ionicons";
-import {useRoute } from "@react-navigation/native";
+import { NavigationProp, useNavigation, useRoute } from "@react-navigation/native";
 
-import CustomTextInput from "../../../components/ui/CustomTextInput";
-import { useForm, Controller } from "react-hook-form";
-const { width, height } = Dimensions.get("window");
-import { zodResolver } from "@hookform/resolvers/zod";
+import CustomTextInput from "@/components/ui/CustomTextInput";
+import AuthWrapper from "@/components/wrapper/AuthWrapper";
+import SocialsLogin from "@/components/Socials";
+import Loading from "@/components/ui/Loading";
+import Typography from "@/components/ui/Typography";
+
+import { useRegisterUserMutation } from "@/services/user.Service";
+
 import {
   registerSchema,
   UserRegisterCredentials,
-} from "../../../utils/validations/formValidation/userAuth";
-import AuthWrapper from "../../../components/wrapper/AuthWrapper";
-import { useRegisterUserMutation } from "../../../services/user.Service";
-import SocialsLogin from "../../../components/Socials";
-import Loading from "../../../components/ui/Loading";
+} from "@/utils/validations/formValidation/userAuth";
+import { RootStackParamList } from "@/utils/intefaces";
 
+const { width, height } = Dimensions.get("window");
+
+type RegisterScreenRouteParams = {
+  purpose?: string;
+};
 const SignupScreen = () => {
   const [registerUser, { data, isSuccess, isError, isLoading, error }] =
     useRegisterUserMutation();
 
   const [countryCode, setCountryCode] = useState<string>("+91");
-  const [passwordVisible, setPasswordVisible] = useState<boolean>(false);
+  const [passwordVisible, setPasswordVisible] = useState<boolean>(true);
   const [countryPickerVisible, setCountryPickerVisible] =
     useState<boolean>(false);
-  const router = useRoute();
+  const route = useRoute();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
 
-  const purpose = router.params?.purpose || "JobSeekers";
-
+  const purpose = (route as { params?: RegisterScreenRouteParams }).params?.purpose || 'JobSeekers';
   const {
     control,
     handleSubmit,
     formState: { errors },
   } = useForm<UserRegisterCredentials>({
     resolver: zodResolver(registerSchema),
+    defaultValues: {
+      first_name: "",
+      last_name: "",
+      company_name: "",
+      email: "",
+      phone_number: "",
+      password: "",
+      role: purpose === "JobSeekers" ? "job_seeker" : "job_provider",
+    }
   });
 
-  const onSubmit = async (userData: UserRegisterCredentials) => {
+
+  const onSubmit: SubmitHandler<UserRegisterCredentials> = async (userData: UserRegisterCredentials) => {
     try {
       userData.role = purpose === "JobSeekers" ? "job_seeker" : userData.role;
-
       userData.phone_number = countryCode + userData.phone_number;
-
       const response = await registerUser({ body: userData }).unwrap();
-
       if (response.success) {
-        router.push("/(onboarding)/UserOnboardingScreen");
+        navigation.navigate("UserOnboardingScreen");
       }
-
       console.log("Login Successful:", response);
-    } catch (error) {
+    } catch (error: any) {
       console.log(error);
       if (error?.status === 400) {
         const errorDetails = error?.data?.message;
@@ -72,168 +84,136 @@ const SignupScreen = () => {
     <View style={{ flex: 1 }}>
       <AuthWrapper>
         {/* Email Input */}
-        <Text style={styles.title}>
+        <Typography style={styles.title}>
           Register as
           {purpose === "JobSeekers" ? " Gig seeker" : " Gig Lister"}
-        </Text>
+        </Typography>
 
-        <Text style={styles.subtitle}>
-          Enter your email and password to log in
-        </Text>
-
-        <Controller
-          control={control}
-          render={({ field: { onChange, value } }) => (
-            <CustomTextInput
-              placeholder="First Name"
-              keyboardType="default"
-              onChangeText={(value) => onChange(value)}
-              value={value}
-              error={!!errors.first_name}
-            ></CustomTextInput>
-          )}
-          name="first_name"
-          rules={{ required: true }}
-        />
-        {errors.first_name && (
-          <Text style={{ color: "red" }}>This is required.</Text>
-        )}
-
-        <Controller
-          control={control}
-          render={({ field: { onChange, value } }) => (
-            <CustomTextInput
-              placeholder="Last Name"
-              keyboardType="default"
-              onChangeText={(value) => onChange(value)}
-              value={value}
-              error={!!errors.last_name}
-            ></CustomTextInput>
-          )}
-          name="last_name"
-          rules={{ required: true }}
-        />
-        {errors.last_name && (
-          <Text style={{ color: "red" }}>This is required.</Text>
-        )}
-
-        <Controller
-          control={control}
-          render={({ field: { onChange, value } }) => (
-            <CustomTextInput
-              placeholder="Company Name"
-              keyboardType="default"
-              onChangeText={(value) => onChange(value)}
-              value={value}
-              error={!!errors.company_name}
-            ></CustomTextInput>
-          )}
-          name="company_name"
-          rules={{ required: true }}
-        />
-        {errors.company_name && (
-          <Text style={{ color: "red" }}>This is required.</Text>
-        )}
-        <Controller
-          control={control}
-          render={({ field: { onChange, value } }) => (
-            <CustomTextInput
-              placeholder="Work Email "
-              keyboardType="email-address"
-              onChangeText={(value) => onChange(value)}
-              value={value}
-              error={!!errors.email}
-            ></CustomTextInput>
-          )}
-          name="email"
-          rules={{ required: true }}
-        />
-        {errors.email && (
-          <Text style={{ color: "red" }}>This is required.</Text>
-        )}
-
-        <Controller
-          control={control}
-          render={({ field: { onChange, value } }) => (
-            <View style={styles.phoneInputContainer}>
-              <TouchableOpacity
-                onPress={() => setCountryPickerVisible(true)}
-                style={styles.countryCodeContainer}
-              >
-                <Text style={styles.countryCodeText}>{countryCode}</Text>
-              </TouchableOpacity>
-
-              <CountryPicker
-                show={countryPickerVisible}
-                lang="en"
-                inputPlaceholder="Choose your country"
-                initialState={"+91"}
-                style={{
-                  modal: {
-                    height: 500,
-                  },
-                }}
-                pickerButtonOnPress={(country) => {
-                  setCountryCode(country.dial_code);
-                  setCountryPickerVisible(false);
-                }}
-                onBackdropPress={() => setCountryPickerVisible(false)}
+        <Typography style={styles.subtitle}>
+          Create an account to continue!
+        </Typography>
+        <View style={styles.formContainer}>
+          <Controller
+            control={control}
+            name="first_name"
+            render={({ field: { onChange, value } }) => (
+              <CustomTextInput
+                placeholder="First Name"
+                keyboardType="default"
+                onChangeText={(value) => onChange(value)}
+                value={value}
+                error={errors.first_name?.message ?? ""}
               />
+            )}
+          />
+          <Controller
+            control={control}
+            name="last_name"
+            render={({ field: { onChange, value } }) => (
+              <CustomTextInput
+                placeholder="Last Name"
+                keyboardType="default"
+                onChangeText={(value) => onChange(value)}
+                value={value}
+                error={errors.last_name?.message ?? ""}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            render={({ field: { onChange, value } }) => (
+              <CustomTextInput
+                placeholder="Company Name"
+                keyboardType="default"
+                onChangeText={(value) => onChange(value)}
+                value={value}
+                error={errors.company_name?.message ?? ""}
+              />
+            )}
+            name="company_name"
+          />
+          <Controller
+            control={control}
+            name="email"
+            render={({ field: { onChange, value } }) => (
+              <CustomTextInput
+                placeholder="Work Email"
+                keyboardType="email-address"
+                onChangeText={(value) => onChange(value)}
+                value={value}
+                error={errors.email?.message ?? ""}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="phone_number"
+            render={({ field: { onChange, value } }) => (
 
-              <TextInput
-                style={styles.phoneNumberInput}
+              <CustomTextInput
                 placeholder="Phone Number"
                 keyboardType="phone-pad"
                 onChangeText={onChange}
+                value={value}
+                error={errors.phone_number?.message ?? ""}
+                leftIcon={
+                  <>
+                    <TouchableOpacity
+                      onPress={() => setCountryPickerVisible(true)}
+                      style={styles.countryCodeContainer}>
+                      <Typography style={styles.countryCodeText}>{countryCode}</Typography>
+                    </TouchableOpacity>
+                    <CountryPicker
+                      show={countryPickerVisible}
+                      lang="en"
+                      inputPlaceholder="Choose your country"
+                      style={{
+                        modal: {
+                          height: 500,
+                        },
+                      }}
+                      pickerButtonOnPress={(country) => {
+                        setCountryCode(country.dial_code);
+                        setCountryPickerVisible(false);
+                      }}
+                      onBackdropPress={() => setCountryPickerVisible(false)}
+                    />
+                  </>
+                }
               />
-            </View>
-          )}
-          name="phone_number"
-          rules={{ required: true }}
-        />
-
-        {errors.phone_number && (
-          <Text style={{ color: "red" }}>This is required.</Text>
-        )}
-
-        <Controller
-          control={control}
-          render={({ field: { onChange, value } }) => (
-            <View style={styles.inputContainer}>
-              <TextInput
+            )}
+          />
+          <Controller
+            control={control}
+            name="password"
+            render={({ field: { onChange, value } }) => (
+              <CustomTextInput
                 style={styles.input}
                 placeholder="*******"
-                onChangeText={(value) => onChange(value)}
+                onChangeText={onChange}
                 value={value}
-                secureTextEntry={!passwordVisible}
+                error={errors.password?.message ?? ""}
+                secureTextEntry={passwordVisible}
+                rightIcon={
+                  <TouchableOpacity
+                    onPress={() => setPasswordVisible(!passwordVisible)}
+                  >
+                    <Ionicons
+                      name={passwordVisible ? 'eye-off' : 'eye'}
+                      size={20}
+                      color="#000"
+                    />
+                  </TouchableOpacity>
+                }
               />
-              <TouchableOpacity
-                style={styles.iconContainer}
-                onPress={() => setPasswordVisible(!passwordVisible)}
-              >
-                <Ionicons
-                  name={passwordVisible ? "eye-off" : "eye"}
-                  size={width * 0.06}
-                  color="gray"
-                />
-              </TouchableOpacity>
-            </View>
-          )}
-          name="password"
-          rules={{ required: true }}
-        />
-        {errors.password && (
-          <Text style={{ color: "red" }}>
-            Password is required and should be grater then 6 letters
-          </Text>
-        )}
-
+            )}
+          />
+        </View>
         {/* Log In Button */}
         <TouchableOpacity
           style={styles.loginButton}
-          onPress={handleSubmit(onSubmit)}
-        >
-          <Text style={styles.loginButtonText}>Register</Text>
+          onPress={handleSubmit(onSubmit)}>
+          <Typography style={styles.loginButtonText}>Register</Typography>
         </TouchableOpacity>
         <SocialsLogin purpose={purpose} page={"register"} />
       </AuthWrapper>
@@ -265,7 +245,7 @@ const styles = StyleSheet.create({
     fontSize: width * 0.04,
     textAlign: "left",
     marginBottom: height * 0.05,
-    color: "#15443F",
+    color: "#6C7278",
     paddingHorizontal: "2%",
   },
   loadingOverlay: {
@@ -287,11 +267,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     borderRadius: width * 0.02,
     paddingHorizontal: "5%",
-    marginBottom: height * 0.025,
+    height: 50,
+  },
+  formContainer: {
+    rowGap: 20,
+    marginBottom: height * 0.01,
   },
   input: {
     flex: 1,
     height: height * 0.065,
+    color: '#000',
   },
   iconContainer: {
     paddingHorizontal: "3%",
@@ -307,10 +292,12 @@ const styles = StyleSheet.create({
   },
   loginButton: {
     backgroundColor: "#FFB300",
-    paddingVertical: height * 0.02,
     borderRadius: width * 0.02,
+    justifyContent: "center",
     alignItems: "center",
     marginBottom: height * 0.01,
+    height: 48,
+    marginTop: 10
   },
   loginButtonText: {
     color: "black",
@@ -324,13 +311,14 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderWidth: 1,
     borderColor: "#E0E0E0",
-    backgroundColor: "#ffffff",
+    backgroundColor: "#fff",
     marginBottom: height * 0.025,
+    height: 50,
   },
   countryCodeContainer: {
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 8,
+    paddingRight:4 ,
     borderRightWidth: 1,
     borderRightColor: "#E0E0E0",
   },
@@ -343,7 +331,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     paddingLeft: 10,
     color: "#4F4F4F",
+    height: 50
   },
+  errorsFiled: {
+    color: "red",
+    marginTop: 5,
+    fontSize: 14,
+    fontWeight: '400',
+    textAlign: 'right',
+    marginBottom: 15
+    // paddingVertical: 10
+  }
 });
 
 export default SignupScreen;

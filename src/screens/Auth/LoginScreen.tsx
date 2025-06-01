@@ -1,178 +1,176 @@
-import React, {useState} from 'react';
+import React, { useState, useMemo } from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   Dimensions,
+  Text,
 } from 'react-native';
-import {useNavigation, useRoute} from '@react-navigation/native';
-import CustomTextInput from '../../../components/ui/CustomTextInput';
-import {useForm, Controller} from 'react-hook-form';
-const {width, height} = Dimensions.get('window');
-import {zodResolver} from '@hookform/resolvers/zod';
-import {
-  loginSchema,
-  UserLoginCredentials,
-} from '../../../utils/validations/formValidation/userAuth';
-import AuthWrapper from '../../../components/wrapper/AuthWrapper';
+import { useNavigation, useRoute, NavigationProp } from '@react-navigation/native';
+
+import CustomTextInput from '@/components/ui/CustomTextInput';
+import AuthWrapper from '@/components/wrapper/AuthWrapper';
+import SocialsLogin from '@/components/Socials';
+import Loading from '@/components/ui/Loading';
+import Typography from '@/components/ui/Typography';
+
 import {
   useLoginMutation,
   useLoginWithOtpMutation,
-} from '../../../services/user.Service';
-import SocialsLogin from '../../../components/Socials';
-import Loading from '../../../components/ui/Loading';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import Typographic from '../../../components/ui/Typographic';
+} from '@/services/user.Service';
+import {
+  loginSchema,
+  UserLoginCredentials,
+} from '@/utils/validations/formValidation/userAuth';
+import { RootStackParamList } from '@/utils/intefaces';
+
+const { width, height } = Dimensions.get('window');
+
+type LoginScreenRouteParams = {
+  purpose?: string;
+};
 
 const LoginScreen = () => {
-  const [
-    login,
-    {isLoading: isLoginLoading, error: loginError},
-  ] = useLoginMutation();
-  const [
-    loginWithOtp,
-    {isLoading: isOtpLoading, error: otpError},
-  ] = useLoginWithOtpMutation();
-  const navigation = useNavigation();
+  const [login, { isLoading: isLoginLoading }] = useLoginMutation();
+  const [loginWithOtp, { isLoading: isOtpLoading }] = useLoginWithOtpMutation();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const route = useRoute();
+  const [passwordVisible, setPasswordVisible] = useState(true);
 
-  let isLogin = isLoginLoading || isOtpLoading;
+  const purpose = (route as { params?: LoginScreenRouteParams }).params?.purpose || 'JobSeekers';
+
   const {
     control,
     getValues,
     setError,
     handleSubmit,
-    formState: {errors},
+    formState: { errors },
   } = useForm<UserLoginCredentials>({
     resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+    },
   });
 
-  const [passwordVisible, setPasswordVisible] = useState(false);
-  const route = useRoute();
-  const purpose = route.params?.purpose || 'JobSeekers';
+  const isLogin = useMemo(() => isLoginLoading || isOtpLoading, [isLoginLoading, isOtpLoading]);
 
   const onSubmit = async (userData: UserLoginCredentials) => {
+    console.log('onSubmit called'); // Debug: function entry
     try {
-      userData['phone_number'] = 1222222;
-      const response = await login({body: userData}).unwrap();
+      console.log('Login attempt with data:', { ...userData, role: purpose === "JobSeekers" ? "job_seeker" : "job_provider" }); // Debug log
+      const response = await login({ body: { ...userData, role: purpose === "JobSeekers" ? "job_seeker" : "job_provider" } }).unwrap();
+      console.log('Login mutation response:', response); // Debug: after await
       if (response.success) {
-        router.push('/(onboarding)/UserOnboardingScreen');
-      }
-    } catch (error) {
-      console.log(error);
-      if (error?.status === 400) {
-        const errorDetails = error?.data?.message;
-        console.error('Error 400:', errorDetails);
+        navigation.navigate('OnboardingFlow');
       } else {
-        console.error('Login Error:', error);
+        console.log('Login unsuccessful, response:', response); // Debug: unsuccessful login
+      }
+    } catch (error: any) {
+      console.log('Login error (catch block):', error); // Debug: error caught
+      if (error?.status === 400) {
+        setError('email', { type: 'manual', message: error?.data?.message || 'Invalid credentials' });
       }
     }
   };
 
   const otpVerification = async () => {
-    let email = getValues('email');
+    const email = getValues('email');
+
+
     if (!email) {
       setError('email', {
         type: 'manual',
         message: 'Valid email is required',
       });
-    } else {
-      const response = await loginWithOtp({email}).unwrap();
-      router.push({
-        pathname: '/(auth)/OtpScreen',
-        params: {email: email},
-      });
+      return;
+    }
+    try {
+      const response = await loginWithOtp({ email }).unwrap();
+      console.log('OTP response:', response); // Debug log
+
+      if (response.success) {
+        navigation.navigate('OtpScreen', { email });
+      } else {
+        setError('email', { type: 'manual', message: response.message || 'Failed to send OTP' });
+      }
+    } catch (error: any) {
+      console.log('OTP error:', error); // Debug log
+      setError('email', { type: 'manual', message: error?.data?.message || 'Failed to send OTP' });
     }
   };
 
-  console.log('purpose ==============',purpose);
-  
-  return (
-    <View style={{flex: 1}}>
-      <AuthWrapper>
-        {/* Email Input */}
-        <Typographic style={styles.title}>
-          Sign in to your Account as{' '}
-          {purpose === 'JobSeekers' ? 'Gig seeker' : 'Gig Lister'}
-        </Typographic>
+  const navigateToForgotPassword = () => {
+    navigation.navigate('ForgotPasswordScreen', { purpose });
+  }
 
-        <Typographic style={styles.subtitle}>
+  return (
+    <View style={{ flex: 1 }}>
+      <AuthWrapper>
+        <Typography style={styles.title}>
+          Sign in to your{'\n'}Account as{' '}
+          {purpose === 'JobSeekers' ? 'Gig seeker' : 'Gig Lister'}
+        </Typography>
+        <Typography style={styles.subtitle}>
           Enter your email and password to log in
-        </Typographic>
+        </Typography>
         <View style={styles.loginOptions}>
-          <Typographic style={styles.loginOptionsText}>Enter your details</Typographic>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('LoginWithPhone')}
-          >
-            <Typographic style={styles.phoneLink}>Continue with Phone</Typographic>
+          <Typography style={styles.loginOptionsText}>Enter your details</Typography>
+          <TouchableOpacity onPress={() => navigation.navigate('LoginWithPhone')}>
+            <Typography style={styles.phoneLink}>Continue with Phone</Typography>
           </TouchableOpacity>
         </View>
-        <Controller
-          control={control}
-          render={({field: {onChange, value}}) => (
-            <CustomTextInput
-              placeholder="Email or username"
-              keyboardType="email-address"
-              onChangeText={onChange}
-              value={value}
-              error={!!errors.email}
-            />
-          )}
-          name="email"
-          rules={{required: true}}
-        />
-        <Controller
-          control={control}
-          render={({field: {onChange, value}}) => (
-            <View
-              style={[
-                styles.inputContainer,
-                errors.password
-                  ? {borderWidth: 1, borderColor: 'red'}
-                  : {borderWidth: 1, borderColor: '#ffffff'},
-              ]}
-            >
-              <TextInput
+        <View style={styles.formContainer}>
+          <Controller
+            control={control}
+            name="email"
+            render={({ field: { onChange, value } }) => (
+              <CustomTextInput
+                placeholder="Email or username"
+                keyboardType="email-address"
+                onChangeText={onChange}
+                value={value}
+                error={errors.email?.message ?? ""}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="password"
+            render={({ field: { onChange, value } }) => (
+              <CustomTextInput
                 style={styles.input}
                 placeholder="*******"
                 onChangeText={onChange}
                 value={value}
-                secureTextEntry={!passwordVisible}
+                secureTextEntry={passwordVisible}
+                error={errors.password?.message ?? ""}
+                rightIcon={
+                  <TouchableOpacity onPress={() => setPasswordVisible(v => !v)}>
+                    <Ionicons
+                      name={passwordVisible ? 'eye-off' : 'eye'}
+                      size={20}
+                      color="#000"
+                    />
+                  </TouchableOpacity>
+                }
               />
-              <TouchableOpacity
-                style={styles.iconContainer}
-                onPress={() => setPasswordVisible(!passwordVisible)}
-              >
-                <Ionicons
-                  name={passwordVisible ? 'eye-off' : 'eye'}
-                  size={width * 0.06}
-                  color="gray"
-                />
-              </TouchableOpacity>
-            </View>
-          )}
-          name="password"
-          rules={{required: true}}
-        />
-        {errors.password && (
-          <Typographic fontSize={14} style={{color: 'red'}}>
-            Password is required and should be greater than 6 characters
-          </Typographic>
-        )}
-        {loginError && <Text style={{color: 'red'}}>Wrong password</Text>}
-        {/* Forgot Password and OTP */}
+            )}
+          />
+        </View>
         <View style={styles.linksContainer}>
-          <TouchableOpacity>
-            <Typographic style={styles.linkText}>Forgot Password?</Typographic>
+          <TouchableOpacity onPress={navigateToForgotPassword}>
+            <Typography style={styles.linkText}>Forgot Password?</Typography>
           </TouchableOpacity>
-          <TouchableOpacity>
-            <Typographic style={styles.phoneLink} onPress={otpVerification}>
-              Continue with OTP
-            </Typographic>
+          <TouchableOpacity onPress={otpVerification}>
+            <Typography style={styles.phoneLink}>
+              Login with OTP
+            </Typography>
           </TouchableOpacity>
         </View>
-        {/* Log In Button */}
         <TouchableOpacity
           style={styles.loginButton}
           onPress={handleSubmit(onSubmit)}
@@ -181,7 +179,6 @@ const LoginScreen = () => {
         </TouchableOpacity>
         <SocialsLogin purpose={purpose} />
       </AuthWrapper>
-
       {isLogin && (
         <View style={styles.loadingOverlay}>
           <Loading />
@@ -196,7 +193,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: height * 0.025,
+    marginBottom: height * 0.010,
     paddingHorizontal: '2%',
   },
   loadingOverlay: {
@@ -205,18 +202,17 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)', // semi-transparent black
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex: 1, // Ensure it stays on top
+    zIndex: 1,
   },
   title: {
-    fontSize: width * 0.085,
+    fontSize: width * 0.075,
     fontWeight: 'bold',
     textAlign: 'left',
-    marginBottom: height * 0.005,
+    marginBottom: height * 0.01,
     color: '#15443F',
-    paddingHorizontal: '2%',
     marginVertical: height * 0.11,
   },
   subtitle: {
@@ -224,36 +220,26 @@ const styles = StyleSheet.create({
     textAlign: 'left',
     marginBottom: height * 0.05,
     color: '#6C7278',
-    paddingHorizontal: '2%',
-    fontWeight:'500'
+    fontWeight: '500'
   },
   loginOptionsText: {
-    fontSize: width * 0.04,
-    color: '#15443F',
-    fontWeight:'500'
+    fontSize: 14,
+    color: "#15443F",
+    fontWeight: '500'
   },
   phoneLink: {
-    color: '#15443F',
-    fontWeight: 'bold',
-    fontSize: width * 0.04,
-    textDecorationLine: 'underline',
+    color: "#15443F",
+    fontSize: 14,
+    textDecorationLine: "underline",
   },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ffffff',
-    backgroundColor: '#ffffff',
-    borderRadius: width * 0.02,
-    paddingHorizontal: '5%',
-    marginBottom: height * 0.025,
+  formContainer: {
+    rowGap: 20,
+    marginBottom: height * 0.01,
   },
   input: {
     flex: 1,
     height: height * 0.065,
-  },
-  iconContainer: {
-    paddingHorizontal: '3%',
+    color: '#000',
   },
   linksContainer: {
     flexDirection: 'row',
@@ -262,15 +248,17 @@ const styles = StyleSheet.create({
   },
   linkText: {
     color: '#2C6BE9',
-    fontSize: width * 0.04,
-    fontWeight:'600'
+    fontSize: 15,
+    fontWeight: '600'
   },
   loginButton: {
     backgroundColor: '#FFB300',
-    paddingVertical: height * 0.02,
+    height: 48,
     borderRadius: width * 0.02,
+    justifyContent: 'center',
     alignItems: 'center',
     marginBottom: height * 0.01,
+    marginTop: 5
   },
   loginButtonText: {
     color: 'black',
