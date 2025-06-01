@@ -58,7 +58,7 @@ const ForgotPasswordScreen = () => {
       console.log("Forgot Password Response:", response);
       if (response.success) {
         Alert.alert("Verification Email Sent",)
-        navigation.navigate("UserOnboardingScreen");
+        navigation.navigate("LoginScreen",{purpose: purpose});
       }
     } catch (err: any) {
       console.error("Error during Forgot Password:", err);

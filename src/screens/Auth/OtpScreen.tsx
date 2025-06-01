@@ -63,7 +63,7 @@ const LoginWithPhone = () => {
       const payload = { otp: parseInt(otpValue), email };
       const response = await verifyOtpMutation(payload).unwrap();
       if (response.success) {
-        navigation.navigate("UserOnboardingScreen");
+        navigation.navigate("HomeScreen", { purpose });
       }
     } catch (err: any) {
       if (err?.status === 404) {

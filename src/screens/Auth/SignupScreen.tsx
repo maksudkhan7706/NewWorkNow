@@ -66,7 +66,7 @@ const SignupScreen = () => {
       userData.phone_number = countryCode + userData.phone_number;
       const response = await registerUser({ body: userData }).unwrap();
       if (response.success) {
-        navigation.navigate("UserOnboardingScreen");
+        navigation.navigate("HomeScreen", { purpose: purpose });
       }
       console.log("Login Successful:", response);
     } catch (error: any) {
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   countryCodeContainer: {
     justifyContent: "center",
     alignItems: "center",
-    paddingRight:4 ,
+    paddingRight: 4,
     borderRightWidth: 1,
     borderRightColor: "#E0E0E0",
   },
