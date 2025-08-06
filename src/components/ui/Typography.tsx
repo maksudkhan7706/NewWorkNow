@@ -1,9 +1,8 @@
-// components/Typography.tsx
 import React from 'react';
-import {Text as RNText, TextProps, TextStyle} from 'react-native';
+import {Text as RNText, TextProps, StyleProp, TextStyle} from 'react-native';
 
 interface TypographyProps extends TextProps {
-  style?: TextStyle;
+  style?: StyleProp<TextStyle>;
   color?: string;
   fontSize?: number;
   fontWeight?: any;
@@ -20,12 +19,8 @@ const Typography: React.FC<TypographyProps> = ({
   return (
     <RNText
       allowFontScaling={false}
-      style={[
-        {color: '#15443F', fontSize: fontSize, fontWeight: fontWeight},
-        style,
-      ]}
-      {...rest}
-    >
+      style={[{color, fontSize, fontWeight}, style]}
+      {...rest}>
       {children}
     </RNText>
   );

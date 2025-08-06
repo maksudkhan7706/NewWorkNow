@@ -1,24 +1,27 @@
-import { createSlice } from "@reduxjs/toolkit";
+import {UserState} from '@/types/user';
+import {createSlice} from '@reduxjs/toolkit';
 
-const initialState = {
-  token: "",
-  lastSeen: [],
+const initialState: UserState = {
+  token: '',
+  userDetails: null,
 };
 
 const userSlice = createSlice({
-  name: "user",
+  name: 'user',
   initialState,
   reducers: {
-    userLogout: (state) => {
-      state.token = "";
+    userLogout: state => {
+      state.token = '';
+      state.userDetails = null;
     },
 
     userLogin: (state, action) => {
-      state.token = action.payload;
+      state.userDetails = action.payload;
+      state.token = action.payload.access_token;
     },
   },
 });
 
-export const { userLogout, userLogin } = userSlice.actions;
+export const {userLogout, userLogin} = userSlice.actions;
 
 export default userSlice;
