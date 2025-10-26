@@ -1,8 +1,7 @@
 // navigations/MainTabsNavigator.tsx
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Image, StyleSheet } from 'react-native';
-
+import { Image, StyleSheet, View } from 'react-native';
 import SeekerDashboard from '@/screens/Seeker/Dashboard';
 import SeekerJob from '@/screens/Seeker/Job';
 import SeekerShift from '@/screens/Seeker/Shift';
@@ -18,36 +17,22 @@ export default function SeekerTabsNavigator() {
         headerShown: false,
         tabBarActiveTintColor: '#FCA311',
         tabBarInactiveTintColor: '#999',
-        tabBarStyle: {
-          height: 90,
-          backgroundColor: '#fff',
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
-          position: 'absolute',
-          borderTopWidth: 1,
-          borderTopColor: '#fff',
-          //   elevation: 10,
-        },
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '700',
-          marginBottom: 6,
-        },
-        tabBarIconStyle: {
-          marginTop: 10,
-          marginBottom: 5,
-        },
+        tabBarStyle: { ...styles._tabBarStyle },
+        tabBarLabelStyle: { ...styles._tabBarLabelStyle },
+        tabBarIconStyle: { ...styles._tabBarIconStyle },
       }}>
       <Tab.Screen
         name="Dashboard"
         component={SeekerDashboard}
         options={{
-          tabBarLabel: 'Dashboard',
-          tabBarIcon: ({color}) => (
-            <Image
-              source={require('@/assets/images/dashboard.png')}
-              style={[styles.icon, {tintColor: color}]}
-            />
+          tabBarLabel: '',
+          tabBarIcon: ({ focused, color }) => (
+            <View style={[styles.iconBackground, { backgroundColor: focused ? '#F4A420' : '#fff' }]}>
+              <Image
+                source={require('@/assets/images/dashboard.png')}
+                style={[styles.icon, { tintColor: '#15443F' }]}
+              />
+            </View>
           ),
         }}
       />
@@ -55,12 +40,14 @@ export default function SeekerTabsNavigator() {
         name="Jobs"
         component={SeekerJob}
         options={{
-          tabBarLabel: 'Job',
-          tabBarIcon: ({color}) => (
-            <Image
-              source={require('@/assets/images/jobManagement.png')}
-              style={[styles.icon, {tintColor: color}]}
-            />
+          tabBarLabel: '',
+          tabBarIcon: ({ focused, color }) => (
+            <View style={[styles.iconBackground, { backgroundColor: focused ? '#F4A420' : '#fff' }]}>
+              <Image
+                source={require('@/assets/images/jobManagement.png')}
+                style={[styles.icon, { tintColor: '#15443F' }]}
+              />
+            </View>
           ),
         }}
       />
@@ -68,12 +55,14 @@ export default function SeekerTabsNavigator() {
         name="ShiftManagement"
         component={SeekerShift}
         options={{
-          tabBarLabel: 'Shift',
-          tabBarIcon: ({color}) => (
-            <Image
-              source={require('@/assets/images/shiftManagement.png')}
-              style={[styles.icon, {tintColor: color}]}
-            />
+          tabBarLabel: '',
+          tabBarIcon: ({ focused, color }) => (
+            <View style={[styles.iconBackground, { backgroundColor: focused ? '#F4A420' : '#fff' }]}>
+              <Image
+                source={require('@/assets/images/shiftManagement.png')}
+                style={[styles.icon, { tintColor: '#15443F' }]}
+              />
+            </View>
           ),
         }}
       />
@@ -81,12 +70,14 @@ export default function SeekerTabsNavigator() {
         name="SeekerEarning"
         component={SeekerEarning}
         options={{
-          tabBarLabel: 'Earning',
-          tabBarIcon: ({color}) => (
-            <Image
-              source={require('@/assets/images/gigSeekerManagement.png')}
-              style={[styles.icon, {tintColor: color}]}
-            />
+          tabBarLabel: '',
+          tabBarIcon: ({ focused, color }) => (
+            <View style={[styles.iconBackground, { backgroundColor: focused ? '#F4A420' : '#fff' }]}>
+              <Image
+                source={require('@/assets/images/Union.png')}
+                style={[styles.icon, { tintColor: '#15443F' }]}
+              />
+            </View>
           ),
         }}
       />
@@ -94,12 +85,14 @@ export default function SeekerTabsNavigator() {
         name="SeekerChat"
         component={SeekerChat}
         options={{
-          tabBarLabel: 'Chat',
-          tabBarIcon: ({color}) => (
-            <Image
-              source={require('@/assets/images/gigSeekerManagement.png')}
-              style={[styles.icon, {tintColor: color}]}
-            />
+          tabBarLabel: '',
+          tabBarIcon: ({ focused, color }) => (
+            <View style={[styles.iconBackground, { backgroundColor: focused ? '#F4A420' : '#fff' }]}>
+              <Image
+                source={require('@/assets/images/userProfile.png')}
+                style={[styles.icon, { tintColor: '#15443F' }]}
+              />
+            </View>
           ),
         }}
       />
@@ -108,5 +101,31 @@ export default function SeekerTabsNavigator() {
 }
 
 const styles = StyleSheet.create({
-  icon: {width: 25, height: 25, resizeMode: 'contain'},
+  _tabBarStyle: {
+    height: 100,
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    position: 'absolute',
+    borderTopWidth: 1,
+    borderTopColor: '#fff',
+  },
+
+  _tabBarLabelStyle: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  _tabBarIconStyle: {
+    marginTop: 10,
+    marginBottom: 5,
+  },
+  iconBackground: {
+    alignItems: 'center',
+    backgroundColor: "#F4A420",
+    padding: 10,
+    borderRadius: 3,
+    marginTop: 10
+  },
+  icon: { width: 25, height: 25, resizeMode: 'contain' },
 });

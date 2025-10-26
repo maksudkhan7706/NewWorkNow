@@ -23,7 +23,7 @@ export default function DrawerHeaderWrapper({
   children,
   headerTitle = 'Header Title',
 }: DrawerHeaderWrapperProps) {
-  const navigation = useNavigation();
+  const navigation: any = useNavigation();
   const {width} = Dimensions.get('window');
 
   return (

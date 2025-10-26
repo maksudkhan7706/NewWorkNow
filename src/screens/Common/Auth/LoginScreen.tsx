@@ -72,6 +72,7 @@ const LoginScreen = () => {
 
   const onSubmit = useCallback(
     async (userData: UserLoginCredentials) => {
+      console.log('login userData =========>>>>>>', userData);
       try {
         const response = await login({
           body: {
@@ -79,6 +80,7 @@ const LoginScreen = () => {
             role: role,
           },
         }).unwrap();
+        console.log('login response =========>>>>>>', response);
         if (response.success) {
           dispatch(userLogin(response.data));
           navigation.navigate('OnboardingFlow');

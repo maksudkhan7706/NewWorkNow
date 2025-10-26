@@ -10,7 +10,7 @@ import Typography from '@/components/ui/Typography';
 
 interface CustomButtonProps {
   title: string;
-  onPress: () => void;
+  onPress?: () => void;
   backgroundColor?: string;
   textColor?: string;
   width?: number | string;
@@ -31,7 +31,7 @@ const CustomButton: React.FC<CustomButtonProps> = ({
     <TouchableOpacity
       style={[
         styles.button,
-        { backgroundColor, width },
+        { backgroundColor, width: width as (number | `${number}%`) },
         containerStyle,
       ]}
       onPress={onPress}>

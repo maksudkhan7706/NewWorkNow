@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ViewStyle,
+  ScrollView,
 } from 'react-native';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import Typography from './Typography';
@@ -39,10 +40,10 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
   const selectedLabel = items.find(item => item.value === value)?.label;
 
   return (
-    <View style={{marginBottom: 12}}>
-      {label && <Text style={{fontSize: 14, marginVertical: 4}}>{label}</Text>}
+    <View style={{ marginBottom: 12 }}>
+      {label && <Text style={{ fontSize: 14, marginVertical: 4, fontWeight: '200' }}>{label}</Text>}
       <TouchableOpacity
-        style={[styles.dropdown, style, {borderColor: error ? 'red' : '#ccc'}]}
+        style={[styles.dropdown, style, { borderColor: error ? 'red' : '#ccc' }]}
         onPress={() => setModalVisible(true)}>
         <Typography style={styles.dropdownText}>
           {selectedLabel || placeholder}
@@ -62,26 +63,28 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
           onPress={() => setModalVisible(false)}
           activeOpacity={1}>
           <View style={styles.modalContent}>
-            {items.map(item => {
-              const isSelected = item.value === value;
-              return (
-                <TouchableOpacity
-                  key={item.value}
-                  style={[styles.option, isSelected && styles.selectedOption]}
-                  onPress={() => {
-                    onValueChange(item.value);
-                    setModalVisible(false);
-                  }}>
-                  <Typography
-                    style={[
-                      styles.optionText,
-                      isSelected && styles.selectedOptionText,
-                    ]}>
-                    {item.label}
-                  </Typography>
-                </TouchableOpacity>
-              );
-            })}
+            <ScrollView style={{ maxHeight: 200 }} contentContainerStyle={{ flexGrow: 1 }} nestedScrollEnabled>
+              {items.map(item => {
+                const isSelected = item.value === value;
+                return (
+                  <TouchableOpacity
+                    key={item.value}
+                    style={[styles.option, isSelected && styles.selectedOption]}
+                    onPress={() => {
+                      onValueChange(item.value);
+                      setModalVisible(false);
+                    }}>
+                    <Typography
+                      style={[
+                        styles.optionText,
+                        isSelected && styles.selectedOptionText,
+                      ]}>
+                      {item.label}
+                    </Typography>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
           </View>
         </TouchableOpacity>
       </Modal>
@@ -99,7 +102,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  error: {color: 'red', fontSize: 12, marginTop: 2},
+  error: { color: 'red', fontSize: 12, marginTop: 2 },
   dropdownText: {
     fontSize: 14,
     color: '#000',

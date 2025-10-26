@@ -35,6 +35,8 @@ const SignupScreen = () => {
     useRegisterUserMutation();
 
   const [countryCode, setCountryCode] = useState<string>('+91');
+  const [errorText, setErrorText] = useState<string>('');
+
   const [passwordVisible, setPasswordVisible] = useState<boolean>(true);
   const [countryPickerVisible, setCountryPickerVisible] =
     useState<boolean>(false);
@@ -79,9 +81,13 @@ const SignupScreen = () => {
         console.error('Error 400:', errorDetails);
       } else {
         console.error('Login Error:', error);
+        setErrorText(error?.data?.message || 'Registration failed. Please try again.');
       }
     }
   };
+
+  console.log('errorText============>>>>',errorText);
+  
 
   return (
     <View style={{flex: 1}}>
@@ -212,6 +218,7 @@ const SignupScreen = () => {
             )}
           />
         </View>
+        {errorText !== '' && <Typography style={{fontSize: 14, color: 'red',textAlign:'center', marginVertical: 10}}>{errorText}</Typography>}
         {/* Log In Button */}
         <TouchableOpacity
           style={styles.loginButton}

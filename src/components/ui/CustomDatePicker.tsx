@@ -29,9 +29,9 @@ const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
   const formattedDate = value ? dayjs(value).format('DD MMM YYYY') : '';
 
   const onDateChange = (_: any, selectedDate?: Date) => {
-    setShowPicker(false);
+    if (Platform.OS === 'android') setShowPicker(false);
     if (selectedDate) {
-      onChange(selectedDate);
+      onChange(selectedDate); // parent state update
     }
   };
 

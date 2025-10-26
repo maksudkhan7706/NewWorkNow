@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
 import Feather from 'react-native-vector-icons/Feather';
-
 import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
 import Typography from '@/components/ui/Typography';
 import CustomButton from '@/components/ui/CustomButton';
@@ -22,32 +21,41 @@ import {useDispatch, useSelector} from 'react-redux';
 import {Job, JobStatus, JobStatusColor} from '@/types/job';
 import {selectCurrentPage} from '@/store/slices/pagination.selector';
 import {formatDate} from '@/utils/functions';
-import {DrawerActions, NavigationProp, useNavigation} from '@react-navigation/native';
+import {
+  DrawerActions,
+  NavigationProp,
+  useIsFocused,
+  useNavigation,
+} from '@react-navigation/native';
 import {RootStackParamList} from '@/utils/intefaces';
 
 const JobManagement: React.FC = () => {
+  const isFocused = useIsFocused();
   const tabBarHeight = useBottomTabBarHeight();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const [search, setSearch] = useState('');
   const page = useSelector(selectCurrentPage);
-
   const [menuVisible, setMenuVisible] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const dispatch = useDispatch();
-
-  const {data, isFetching} = useFetchJobsQuery({
-    page,
-    limit: 10,
-    search,
-  });
-
   const [triggerFetch] = useLazyFetchJobsQuery();
+  const {data, isFetching, refetch} = useFetchJobsQuery(
+    {page, limit: 10, search},
+    {skip: false},
+  );
 
   const loadMore = () => {
     if (!isFetching && data?.hasMore) {
       dispatch(nextPage());
     }
   };
+
+  //on focus screen latest data fetch
+  useEffect(() => {
+    if (isFocused) {
+      refetch(); 
+    }
+  }, [isFocused, refetch]);
 
   useEffect(() => {
     if (search.trim() === '') return;
@@ -93,6 +101,7 @@ const JobManagement: React.FC = () => {
       </TouchableOpacity>
     </View>
   );
+console.log('data =========>>>>>',data);
 
   return (
     <DrawerHeaderWrapper headerTitle="Job Management">
@@ -180,11 +189,9 @@ const JobManagement: React.FC = () => {
     </DrawerHeaderWrapper>
   );
 };
-
 /* -------------------------------------------------------------------------- */
 /*                                   Styles                                   */
 /* -------------------------------------------------------------------------- */
-
 const styles = StyleSheet.create({
   container: {flex: 1, padding: 12, backgroundColor: '#fff'},
 

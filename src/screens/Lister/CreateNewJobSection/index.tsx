@@ -1,100 +1,114 @@
 import React, {useState} from 'react';
-import {
-  StyleSheet,
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  Switch,
-  Alert,
-} from 'react-native';
-import CustomDropdown from '@/components/ui/CustomDropdown';
+import {StyleSheet, View, ScrollView, Alert} from 'react-native';
 import CustomButton from '@/components/ui/CustomButton';
 import useOptions from '@/hooks/useOptions';
 import {useNavigation} from '@react-navigation/native';
+import FormStepOne from './components/FormStepOne';
+import FormStepTwo from './components/FormStepTwo';
+import FormStepThree from './components/FormStepThree';
+import {useCreateJobMutation} from '@/services/job.service'; // ✅ import mutation hook
+import Loading from '@/components/ui/Loading';
 
 const steps = ['Job Details', 'Candidate Preferences', 'Description & Pay'];
-
-const initialForm = {
-  jobTitle: '',
-  industry: '',
-  jobType: '',
-  shift: '',
-  startDate: '',
-  endDate: '',
-  workLocation: '',
-  skills: [],
-  experience: '',
-  salary: '',
-  education: '',
-  enableSmart: true,
-  shortlisting: false,
-  description: '',
-  payType: 'hourly',
-  amount: '',
-  matchScore: 50,
+export type FormType = {
+  jobTitle: string;
+  industry: string;
+  jobType: string;
+  shift: string;
+  startDate: Date;
+  endDate: Date;
+  workLocation: string;
+  positions: string;
+  description?: string;
+  amount?: number;
+  skills?: string[];
+  experience?: string;
+  education?: string;
+  preferredShift?: string;
+  enableSmart?: boolean;
+  shortlisting?: boolean;
+  payType?: 'hourly' | 'fixed';
+  matchScore?: number; // slider value
 };
 
 const CreateNewJobSection = () => {
   const navigation = useNavigation<any>();
+  const {experienceOptions, educationOptions} = useOptions();
+  const [createJob, {isLoading}] = useCreateJobMutation(); // ✅ hook
 
-  const {
-    industryOptions,
-    jobTypeOptions,
-    shiftDurationOptions,
-    experienceOptions,
-    educationOptions,
-  } = useOptions();
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState<FormType>({
+    jobTitle: '',
+    industry: '',
+    jobType: '',
+    shift: '',
+    startDate: new Date(),
+    endDate: new Date(),
+    workLocation: '',
+    positions: '1',
+    description: '',
+    skills: [],
+    experience: '',
+    education: '',
+    preferredShift: '',
+    enableSmart: false,
+    shortlisting: false,
+  });
+
   const [skillInput, setSkillInput] = useState('');
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<{[key: string]: string}>({});
+  const [value, setValue] = useState(50);
 
-  const handleChange = (key: keyof typeof form, value: any) => {
+  const handleChange = <K extends keyof FormType>(
+    key: K,
+    value: FormType[K],
+  ) => {
     setForm(prev => ({...prev, [key]: value}));
-    if (errors[key]) {
-      setErrors(prev => {
-        const newErrors = {...prev};
-        delete newErrors[key];
-        return newErrors;
-      });
-    }
   };
 
   const handleAddSkill = () => {
-    if (skillInput.trim() && !form.skills.includes(skillInput.trim())) {
-      handleChange('skills', [...form.skills, skillInput.trim()]);
+    if (!skillInput.trim()) return;
+    const existingSkills = form.skills || [];
+    if (!existingSkills.includes(skillInput.trim())) {
+      handleChange('skills', [...existingSkills, skillInput.trim()]);
       setSkillInput('');
     }
   };
-
   const handleRemoveSkill = (skill: string) => {
-    handleChange(
-      'skills',
-      form.skills.filter(s => s !== skill),
-    );
+    handleChange('skills', form.skills?.filter(s => s !== skill) || []);
   };
 
   const validateStep = () => {
     const stepErrors: {[key: string]: string} = {};
+
     if (step === 0) {
-      if (!form.jobTitle.trim()) stepErrors.jobTitle = 'Required';
-      if (!form.industry) stepErrors.industry = 'Required';
-      if (!form.jobType) stepErrors.jobType = 'Required';
-      if (!form.shift) stepErrors.shift = 'Required';
-      if (!form.startDate) stepErrors.startDate = 'Required';
-      if (!form.endDate) stepErrors.endDate = 'Required';
-      if (!form.workLocation.trim()) stepErrors.workLocation = 'Required';
+      if (!form.jobTitle.trim()) stepErrors.jobTitle = 'Job Title is required';
+      if (!form.industry) stepErrors.industry = 'Please select an industry';
+      if (!form.jobType) stepErrors.jobType = 'Please select a job type';
+      if (!form.shift) stepErrors.shift = 'Please select a shift duration';
+      if (!form.startDate)
+        stepErrors.startDate = 'Start Date & Time is required';
+      if (!form.endDate) stepErrors.endDate = 'End Date & Time is required';
+      if (!form.workLocation.trim())
+        stepErrors.workLocation = 'Please enter work location';
+      if (!form.positions)
+        stepErrors.positions = 'Please select number of positions';
     }
+
     if (step === 1) {
-      if (form.skills.length === 0) stepErrors.skills = 'At least one skill';
-      if (!form.experience) stepErrors.experience = 'Required';
-      if (!form.education) stepErrors.education = 'Required';
+      if (!form.skills || form.skills.length === 0)
+        stepErrors.skills = 'At least one skill is required';
+      if (!form.experience)
+        stepErrors.experience = 'Please select experience level';
+      if (!form.education)
+        stepErrors.education = 'Please select education/certification';
     }
+
     if (step === 2) {
-      if (!form.description.trim()) stepErrors.description = 'Required';
-      if (!form.amount) stepErrors.amount = 'Required';
+      if (!form.description || !form.description.trim())
+        stepErrors.description =
+          'Description must be longer than or equal to 10 characters';
+      if (!form.amount) stepErrors.amount = 'Please enter a valid amount';
     }
     setErrors(stepErrors);
     return Object.keys(stepErrors).length === 0;
@@ -102,49 +116,115 @@ const CreateNewJobSection = () => {
 
   const handleNext = () => {
     if (validateStep()) {
-      if (step < 2) setStep(prev => prev + 1);
-      else handleSubmit();
+      if (step < 2) {
+        setStep(prev => prev + 1);
+      } else {
+        handleSubmit();
+      }
+    }
+  };
+  const handlePrev = () => setStep(prev => Math.max(0, prev - 1));
+  const handleSubmit = async () => {
+    try {
+      const payload = {
+        jobTitle: form.jobTitle,
+        jobType: form.jobType,
+        industry: form.industry,
+        shiftDuration: form.shift,
+        shiftStartsAt: form.startDate.toISOString(),
+        shiftEndsAt: form.endDate.toISOString(),
+        workLocation: form.workLocation,
+        description: form.description || '',
+        amount: Number(form.amount) || 0,
+        positions: Number(form.positions) || 1,
+        paymentType: form.payType || 'hourly',
+        preferredShift: form.preferredShift || 'Night',
+        matchScore: value,
+        enableSmartRecommendations: form.enableSmart || false,
+        autoShortlistCandidates: form.shortlisting || false,
+        experienceLevel: form.experience || '',
+        education: form.education || '',
+        requiredSkills: form.skills || [],
+        saveStatus: 'publish', // abhi publish
+      };
+
+      const res = await createJob(payload).unwrap();
+      Alert.alert('Success', 'Job created successfully!');
+      console.log('Job Created:', res);
+      navigation.navigate('OnboardingFlow', {
+        screen: 'Tabs',
+        params: {
+          screen: 'Jobs',
+        },
+      });
+    } catch (err: any) {
+      console.error('Error creating job:', err);
+      const msg =
+        err?.data?.message?.[0] ||
+        err?.error ||
+        'Failed to create job. Please try again.';
+      Alert.alert('Error', msg);
     }
   };
 
-  const handlePrev = () => setStep(prev => Math.max(0, prev - 1));
+  const [savingAsDraft, setSavingAsDraft] = useState(false);
 
-  const handleSubmit = () => {
-    // Alert.alert('Job Submitted', JSON.stringify(form, null, 2));
-    navigation.navigate('OnboardingFlow', {
-      screen: 'Tabs',
-      params: {
-        screen: 'Jobs',
-      },
-    });
+    const handleNextOrSaveDraft = () => {
+    if (step === 2) {
+      // ✅ publish, full validation
+      if (validateStep()) handleSubmit();
+    } else {
+      if (validateStep()) setStep(prev => prev + 1);
+    }
   };
 
-  const Input = ({
-    label,
-    value,
-    placeholder,
-    onChangeText,
-    multiline = false,
-    error,
-    style,
-  }: any) => (
-    <View style={[styles.inputWrapper, style]}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        style={[
-          styles.input,
-          multiline && styles.multiline,
-          error && {borderColor: 'red'},
-        ]}
-        placeholder={placeholder}
-        value={value}
-        onChangeText={onChangeText}
-        multiline={multiline}
-        placeholderTextColor="#888"
-      />
-      {error && <Text style={styles.error}>{error}</Text>}
-    </View>
-  );
+  const handleSaveDraft = async () => {
+    try {
+      setSavingAsDraft(true);
+      const payload = {
+        jobTitle: form.jobTitle,
+        jobType: form.jobType,
+        industry: form.industry,
+        shiftDuration: form.shift,
+        shiftStartsAt: form.startDate.toISOString(),
+        shiftEndsAt: form.endDate.toISOString(),
+        workLocation: form.workLocation,
+        description: form.description || '',
+        amount: Number(form.amount) || 0,
+        positions: Number(form.positions) || 1,
+        paymentType: form.payType || 'hourly',
+        preferredShift: form.preferredShift || 'Night',
+        matchScore: value,
+        enableSmartRecommendations: form.enableSmart || false,
+        autoShortlistCandidates: form.shortlisting || false,
+        experienceLevel: form.experience || '',
+        education: form.education || '',
+        requiredSkills: form.skills || [],
+        saveStatus: 'draft', // ✅ draft
+      };
+
+      await createJob(payload).unwrap();
+      Alert.alert('Success', 'Job saved as draft successfully!');
+    } catch (err: any) {
+      console.error('Error creating job:', err);
+      const msg =
+        err?.data?.message?.[0] ||
+        err?.error ||
+        'Failed to create job. Please try again.';
+      Alert.alert('Error', msg);
+    } finally {
+      setSavingAsDraft(false);
+    }
+  };
+
+  const handleNextOrPublish = () => {
+    if (step === 2) {
+      // ✅ publish, full validation
+      if (validateStep()) handleSubmit();
+    } else {
+      if (validateStep()) setStep(prev => prev + 1);
+    }
+  };
 
   const renderStepDots = () => (
     <View style={styles.dotsContainer}>
@@ -158,217 +238,102 @@ const CreateNewJobSection = () => {
   );
 
   return (
-    <ScrollView style={styles.container}>
-      {renderStepDots()}
-
-      {step === 0 && (
-        <View style={{}}>
-          <Input
-            label="Job Title"
-            placeholder="e.g. Frontend Developer"
-            value={form.jobTitle}
-            onChangeText={v => handleChange('jobTitle', v)}
-            error={errors.jobTitle}
+    <>
+      <ScrollView style={styles.container}>
+        {renderStepDots()}
+        {step === 0 && (
+          <FormStepOne
+            form={form}
+            errors={errors}
+            handleChange={handleChange}
           />
-          <CustomDropdown
-            label="Industry"
-            placeholder="Industry"
-            value={form.industry}
-            onValueChange={v => handleChange('industry', v)}
-            items={industryOptions}
-            error={errors?.industry}
+        )}
+        {step === 1 && (
+          <FormStepTwo
+            form={form}
+            errors={errors}
+            handleChange={handleChange as (key: string, value: any) => void}
+            skillInput={skillInput}
+            setSkillInput={setSkillInput}
+            handleAddSkill={handleAddSkill}
+            handleRemoveSkill={handleRemoveSkill}
+            value={value}
+            setValue={setValue}
+            experienceOptions={experienceOptions}
+            educationOptions={educationOptions}
           />
-
-          <CustomDropdown
-            label="Job Type"
-            placeholder="Job Type"
-            value={form.jobType}
-            onValueChange={v => handleChange('jobType', v)}
-            items={jobTypeOptions}
-            error={errors?.jobType}
+        )}
+        {step === 2 && (
+          <FormStepThree
+            form={form}
+            errors={errors}
+            handleChange={handleChange}
           />
-
-          <CustomDropdown
-            label="Shift Duration"
-            placeholder="Shift Duration"
-            value={form.shift}
-            onValueChange={v => handleChange('shift', v)}
-            items={shiftDurationOptions}
-            error={errors?.shift}
-          />
-
-          <Input
-            label="Start Date & Time"
-            placeholder="mm/dd/yyyy --:-- --"
-            value={form.startDate}
-            onChangeText={v => handleChange('startDate', v)}
-            error={errors.startDate}
-          />
-          <Input
-            label="End Date & Time"
-            placeholder="mm/dd/yyyy --:-- --"
-            value={form.endDate}
-            onChangeText={v => handleChange('endDate', v)}
-            error={errors.endDate}
-          />
-          <Input
-            label="Work Location"
-            placeholder="Enter Work Location"
-            value={form.workLocation}
-            onChangeText={v => handleChange('workLocation', v)}
-            error={errors.workLocation}
-          />
+        )}
+        <View style={styles.buttonRow}>
+          {step > 0 ? (
+            <>
+              <CustomButton
+                containerStyle={{
+                  borderColor: '#FCA311',
+                  borderWidth: 1,
+                  backgroundColor: 'transparent',
+                }}
+                textStyle={{fontWeight: 'normal'}}
+                textColor="#1B453F"
+                title={step === 1 ? 'Back' : 'Save As Draft'}
+                onPress={handleNextOrSaveDraft} // ✅ draft handler
+              />
+              <CustomButton
+                title={
+                  isLoading || savingAsDraft
+                    ? 'Publishing...'
+                    : step === 2
+                    ? 'Publish Job'
+                    : 'Next'
+                }
+                onPress={handleNextOrPublish} // ✅ publish/next
+              />
+            </>
+          ) : (
+            <>
+              <View style={{flex: 1}} />
+              <CustomButton
+                title={
+                  isLoading || savingAsDraft
+                    ? 'Publishing...'
+                    : step === 2
+                    ? 'Publish Job'
+                    : 'Next'
+                }
+                onPress={handleNextOrPublish}
+              />
+            </>
+          )}
+        </View>
+      </ScrollView>
+      {(isLoading || savingAsDraft) && (
+        <View style={styles.loadingOverlay}>
+          <Loading />
         </View>
       )}
-
-      {step === 1 && (
-        <>
-          <Text style={styles.label}>Required Skills</Text>
-          <TextInput
-            placeholder="Add a skill and press Enter"
-            style={styles.input}
-            value={skillInput}
-            onChangeText={setSkillInput}
-            onSubmitEditing={handleAddSkill}
-          />
-          <View style={styles.skillWrap}>
-            {form.skills.map(skill => (
-              <TouchableOpacity
-                key={skill}
-                style={styles.chip}
-                onPress={() => handleRemoveSkill(skill)}>
-                <Text>{skill} ✕</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          {errors.skills && <Text style={styles.error}>{errors.skills}</Text>}
-
-          <CustomDropdown
-            label="Experince Level"
-            placeholder="Experience Level"
-            value={form.experience}
-            onValueChange={v => handleChange('experience', v)}
-            items={experienceOptions}
-            error={errors.experience}
-          />
-
-          <CustomDropdown
-            label="Education/Certifications"
-            placeholder="Education/Certifications"
-            value={form.education}
-            onValueChange={v => handleChange('education', v)}
-            items={educationOptions}
-            error={errors.education}
-          />
-
-          <View style={styles.switchRow}>
-            <Text>Enable Smart Recommendations</Text>
-            <Switch
-              value={form.enableSmart}
-              onValueChange={v => handleChange('enableSmart', v)}
-            />
-          </View>
-
-          <View style={styles.switchRow}>
-            <Text>Auto Shortlisting</Text>
-            <Switch
-              value={form.shortlisting}
-              onValueChange={v => handleChange('shortlisting', v)}
-            />
-          </View>
-        </>
-      )}
-
-      {step === 2 && (
-        <>
-          <Input
-            label="Job Description"
-            placeholder="Description the job responsibilities, requirements, and expectations..."
-            multiline
-            value={form.description}
-            onChangeText={v => handleChange('description', v)}
-            error={errors.description}
-            style={{width: '100%'}}
-          />
-
-          <Input
-            label="Amount"
-            value={form.amount}
-            onChangeText={v => handleChange('amount', v)}
-            error={errors.amount}
-          />
-
-          <Text style={styles.label}>Pay Type</Text>
-          <View style={styles.rowWrap}>
-            {['hourly', 'fixed'].map(type => (
-              <TouchableOpacity
-                key={type}
-                style={[
-                  styles.radio,
-                  form.payType === type && styles.radioSelected,
-                ]}
-                onPress={() => handleChange('payType', type)}>
-                <Text
-                  style={
-                    form.payType === type
-                      ? styles.radioTextSelected
-                      : styles.radioText
-                  }>
-                  {type === 'hourly' ? 'Hourly Rate' : 'Fixed'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </>
-      )}
-
-      <View style={styles.buttonRow}>
-        {step > 0 ? (
-          <>
-            <CustomButton
-              containerStyle={{
-                borderColor: '#FCA311',
-                borderWidth: 1,
-                backgroundColor: 'transparent',
-              }}
-              textStyle={{fontWeight: 'normal'}}
-              textColor="#1B453F"
-              title={step === 1 ? 'Back' : 'Save As Draft'}
-              onPress={step === 1 ? handlePrev : () => null}
-            />
-            <CustomButton
-              title={step === 2 ? 'Publish Job' : 'Next'}
-              onPress={handleNext}
-            />
-          </>
-        ) : (
-          <>
-            <View style={{flex: 1}} />
-            <CustomButton
-              title={step === 2 ? 'Publish Job' : 'Next'}
-              onPress={handleNext}
-            />
-          </>
-        )}
-      </View>
-    </ScrollView>
+    </>
   );
 };
 
 const styles = StyleSheet.create({
   container: {flex: 1, padding: 16, backgroundColor: '#fff'},
-  label: {fontSize: 14, marginVertical: 4},
-  inputWrapper: {marginBottom: 12},
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    color: '#000',
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1,
   },
-  multiline: {height: 100, textAlignVertical: 'top'},
-  error: {color: 'red', fontSize: 12, marginTop: 2},
   dotsContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -384,47 +349,12 @@ const styles = StyleSheet.create({
   activeDot: {
     backgroundColor: '#FCA311',
   },
-  skillWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 10,
-  },
-  chip: {
-    backgroundColor: '#eee',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  radio: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    marginRight: 10,
-  },
-  radioSelected: {
-    backgroundColor: '#FCA311',
-    borderColor: '#FCA311',
-  },
-  radioText: {color: '#333'},
-  radioTextSelected: {color: '#fff'},
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginVertical: 8,
-  },
   buttonRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginVertical: 20,
-  },
-  rowWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginTop: 10,
+    marginTop: 40,
   },
 });
 
