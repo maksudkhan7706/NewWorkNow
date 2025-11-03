@@ -5,6 +5,7 @@ export const userApiSlice = apiSlice.injectEndpoints({
   endpoints: builder => ({
     login: builder.mutation({
       query: ({body}) => {
+        console.log('login body =====>>>>>>',body);
         const url = '/auth/login';
         return {
           url,

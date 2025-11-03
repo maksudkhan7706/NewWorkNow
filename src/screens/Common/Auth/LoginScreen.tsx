@@ -1,6 +1,6 @@
-import React, {useState, useMemo, useCallback} from 'react';
-import {useForm, Controller} from 'react-hook-form';
-import {zodResolver} from '@hookform/resolvers/zod';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {
   View,
@@ -29,12 +29,12 @@ import {
   loginSchema,
   UserLoginCredentials,
 } from '@/utils/validations/formValidation/userAuth';
-import {RootStackParamList} from '@/utils/intefaces';
-import {useDispatch} from 'react-redux';
-import {userLogin} from '@/store/slices/user.slice';
-import {Role} from '@/types/app';
+import { RootStackParamList } from '@/utils/intefaces';
+import { useDispatch } from 'react-redux';
+import { userLogin } from '@/store/slices/user.slice';
+import { Role } from '@/types/app';
 
-const {width, height} = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
 
 type LoginScreenRouteParams = {
   role?: Role;
@@ -42,21 +42,21 @@ type LoginScreenRouteParams = {
 
 const LoginScreen = () => {
   const dispatch = useDispatch();
-  const [login, {isLoading: isLoginLoading}] = useLoginMutation();
-  const [loginWithOtp, {isLoading: isOtpLoading}] = useLoginWithOtpMutation();
+  const [login, { isLoading: isLoginLoading }] = useLoginMutation();
+  const [loginWithOtp, { isLoading: isOtpLoading }] = useLoginWithOtpMutation();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const route = useRoute();
   const [passwordVisible, setPasswordVisible] = useState(true);
 
   const role =
-    (route as {params?: LoginScreenRouteParams}).params?.role || Role.GigSeeker;
+    (route as { params?: LoginScreenRouteParams }).params?.role || Role.GigSeeker;
 
   const {
     control,
     getValues,
     setError,
     handleSubmit,
-    formState: {errors},
+    formState: { errors },
   } = useForm<UserLoginCredentials>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -91,6 +91,7 @@ const LoginScreen = () => {
           });
         }
       } catch (error: any) {
+        console.log('error =========>>>>>', error);
         if (error?.status) {
           setError('email', {
             type: 'manual',
@@ -112,9 +113,9 @@ const LoginScreen = () => {
       return;
     }
     try {
-      const response = await loginWithOtp({email}).unwrap();
+      const response = await loginWithOtp({ email }).unwrap();
       if (response.success) {
-        navigation.navigate('OtpScreen', {email});
+        navigation.navigate('OtpScreen', { email });
       } else {
         setError('email', {
           type: 'manual',
@@ -130,11 +131,11 @@ const LoginScreen = () => {
   }, [getValues, loginWithOtp, navigation, setError]);
 
   const navigateToForgotPassword = useCallback(() => {
-    navigation.navigate('ForgotPasswordScreen', {role});
+    navigation.navigate('ForgotPasswordScreen', { role });
   }, [navigation, role]);
 
   return (
-    <View style={{flex: 1}}>
+    <View style={{ flex: 1 }}>
       <AuthWrapper>
         <Typography style={styles.title}>
           Sign in to your{'\n'}Account as{' '}
@@ -158,7 +159,7 @@ const LoginScreen = () => {
           <Controller
             control={control}
             name="email"
-            render={({field: {onChange, value}}) => (
+            render={({ field: { onChange, value } }) => (
               <CustomTextInput
                 placeholder="Email or username"
                 keyboardType="email-address"
@@ -171,7 +172,7 @@ const LoginScreen = () => {
           <Controller
             control={control}
             name="password"
-            render={({field: {onChange, value}}) => (
+            render={({ field: { onChange, value } }) => (
               <CustomTextInput
                 style={styles.input}
                 placeholder="*******"

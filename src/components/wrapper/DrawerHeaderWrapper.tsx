@@ -52,7 +52,7 @@ export default function DrawerHeaderWrapper({
           />
         </TouchableOpacity>
       </View>
-      <ScrollView contentContainerStyle={styles.scrollContentContainer}>
+      <ScrollView contentContainerStyle={styles.scrollContentContainer} showsVerticalScrollIndicator={false}>
         {children}
       </ScrollView>
     </SafeAreaView>

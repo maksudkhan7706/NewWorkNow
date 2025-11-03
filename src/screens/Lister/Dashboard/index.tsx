@@ -2,7 +2,6 @@ import React, {useRef, useState} from 'react';
 import {
   StyleSheet,
   View,
-  ScrollView,
   TouchableOpacity,
   Image,
   Pressable,
@@ -12,6 +11,7 @@ import {
   findNodeHandle,
   UIManager,
   Dimensions,
+  ActivityIndicator,
   Alert,
 } from 'react-native';
 import Typography from '@/components/ui/Typography';
@@ -19,101 +19,130 @@ import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
 import CommonCard from '@/components/ui/CommonCard';
 import Feather from 'react-native-vector-icons/Feather';
 import CustomButton from '@/components/ui/CustomButton';
+import {
+  useFetchDashboardQuery,
+  useFetchUpcomingShiftsQuery,
+} from '@/services/dashboard.service';
+
+const isWithinTimeframe = (dateStr: string, timeframe: string) => {
+  const today = new Date();
+  const date = new Date(dateStr);
+
+  if (timeframe === 'All-time') return true;
+
+  if (timeframe === 'This Week') {
+    const startOfWeek = new Date(today);
+    startOfWeek.setDate(today.getDate() - today.getDay());
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(startOfWeek.getDate() + 7);
+    return date >= startOfWeek && date <= endOfWeek;
+  }
+
+  if (timeframe === 'This Month') {
+    return (
+      date.getMonth() === today.getMonth() &&
+      date.getFullYear() === today.getFullYear()
+    );
+  }
+
+  return true;
+};
 
 const DashboardScreen = () => {
+  const {data: dashboardData, isLoading} = useFetchDashboardQuery();
+  const {data: upcomingData, isLoading: upcomingLoading} =
+    useFetchUpcomingShiftsQuery({page: 1, limit: 10});
+
+  const upcomingShiftUsers = upcomingData?.shifts || [];
   const screenWidth = Dimensions.get('window').width;
+
   const [showDropdown, setShowDropdown] = useState(false);
   const [selectedTimeframe, setSelectedTimeframe] = useState('All-time');
   const timeframeRef = useRef(null);
   const [dropdownPosition, setDropdownPosition] = useState({x: 0, y: 0});
+  const [search, setSearch] = useState('');
+
   const timeframes = ['All-time', 'This Week', 'This Month', 'Custom'];
+
   const handleSelectTimeframe = (value: string) => {
     setSelectedTimeframe(value);
     setShowDropdown(false);
   };
 
-  const upcomingShiftUsers = [
-    {
-      id: '1',
-      name: 'Jenny Wilson',
-      date: 'Jan 02, 2026',
-      status: 'Cancelled',
-    },
-    {
-      id: '2',
-      name: 'John Doe',
-      date: 'Dec 18, 2025',
-      status: 'Confirmed',
-    },
-    {
-      id: '3',
-      name: 'Jane Smith',
-      date: 'Jan 02, 2026',
-      status: 'Cancelled',
-    },
-    {
-      id: '4',
-      name: 'Jenny Wilson',
-      date: 'Jan 02, 2026',
-      status: 'Cancelled',
-    },
-  ];
-  const [search, setSearch] = useState('');
-  const filteredData = upcomingShiftUsers.filter(item =>
-    item.name.toLowerCase().includes(search.toLowerCase()),
-  );
+  const filteredData = upcomingShiftUsers.filter(item => {
+    const assignee = item.assignees?.[0];
+    const name = `${assignee?.first_name || ''} ${
+      assignee?.last_name || ''
+    }`.toLowerCase();
+    const matchesSearch = name.includes(search.toLowerCase());
+    const matchesTimeframe = isWithinTimeframe(
+      item.startDate,
+      selectedTimeframe,
+    );
+    return matchesSearch && matchesTimeframe;
+  });
+
+  if (isLoading || upcomingLoading) {
+    return (
+      <DrawerHeaderWrapper headerTitle="Dashboard">
+        <View style={styles.loaderContainer}>
+          <ActivityIndicator size="large" color="#3371EB" />
+          <Typography style={styles.loaderText}>
+            Loading Dashboard...
+          </Typography>
+        </View>
+      </DrawerHeaderWrapper>
+    );
+  }
+
   return (
     <DrawerHeaderWrapper headerTitle="Dashboard">
-      <View style={{padding: 5}}>
-        <Typography style={styles._sCardQuickText}>Quick Summary</Typography>
-        <View style={styles._sCardMainContainer}>
-          {/* //Active Job Card */}
-          <View style={styles._sIconJobStyle}>
-            <View style={{paddingHorizontal: 10, marginTop: 10}}>
-              <View style={styles._sJobWallet}>
+      <View style={styles.container}>
+        {/* Quick Summary */}
+        <Typography style={styles.quickText}>Quick Summary</Typography>
+
+        <View style={styles.summaryContainer}>
+          {/* Active Jobs */}
+          <View style={styles.jobCard}>
+            <View style={styles.jobCardInner}>
+              <View style={styles.jobIconContainer}>
                 <Image
-                  resizeMode="contain"
                   source={require('@/assets/images/wallet.png')}
-                  style={styles.cardImgStyle}
+                  style={styles.cardImg}
                 />
               </View>
-              <Typography style={{color: '#676767'}}>Active Jobs</Typography>
-              <Typography
-                style={{
-                  fontSize: 22,
-                  fontWeight: '500',
-                }}>
-                23,425
+              <Typography style={styles.labelText}>Active Jobs</Typography>
+              <Typography style={styles.valueText}>
+                {dashboardData?.dashboardData?.activeJobs ?? '0'}
               </Typography>
             </View>
+
             <CustomButton
               title="Post A New Job"
               onPress={() => Alert.alert('Button pressed')}
               backgroundColor="#EEF3FF"
               textColor="#3371EB"
               width={'98%'}
-              containerStyle={{
-                marginTop: 15,
-                marginBottom: 0,
-                alignSelf: 'center',
-              }}
+              containerStyle={styles.cardButton}
             />
           </View>
 
-          {/* //Total Application */}
-          <View style={styles._sIconJobStyle}>
-            <View style={{paddingHorizontal: 10, marginTop: 10}}>
-              <View style={[styles._sJobWallet, {backgroundColor: '#EBFFE8'}]}>
+          {/* Total Applications */}
+          <View style={styles.jobCard}>
+            <View style={styles.jobCardInner}>
+              <View
+                style={[styles.jobIconContainer, {backgroundColor: '#EBFFE8'}]}>
                 <Image
-                  resizeMode="contain"
                   source={require('@/assets/images/greenBag.png')}
-                  style={styles.cardImgStyle}
+                  style={styles.cardImg}
                 />
               </View>
-              <Typography style={{color: '#676767'}}>
-                Total Application
+              <Typography style={styles.labelText}>
+                Total Applications
               </Typography>
-              <Typography style={{fontSize: 22}}>23,425</Typography>
+              <Typography style={styles.valueText}>
+                {dashboardData?.dashboardData?.totalApplications ?? '0'}
+              </Typography>
             </View>
 
             <CustomButton
@@ -122,53 +151,58 @@ const DashboardScreen = () => {
               backgroundColor="#EEF3FF"
               textColor="#3371EB"
               width={'98%'}
-              containerStyle={{
-                marginTop: 15,
-                marginBottom: 0,
-                alignSelf: 'center',
-              }}
+              containerStyle={styles.cardButton}
             />
           </View>
         </View>
-        <Typography style={styles._sCardHeadingText}>Hired Workers</Typography>
-        <View style={styles._sCardCommonStyle}>
-          <CommonCard title="Active Shifts" value={'2754'} />
-          <CommonCard title="Inactive Shifts" value={'7706'} />
+
+        {/* Hired Workers */}
+        <Typography style={[styles.sectionHeading, {marginTop: 15}]}>
+          Hired Workers
+        </Typography>
+        <View style={styles.rowBetween}>
+          <CommonCard
+            title="Active Shifts"
+            value={
+              dashboardData?.dashboardData?.hiredWorkers?.activeShifts ?? '0'
+            }
+          />
+          <CommonCard
+            title="Inactive Shifts"
+            value={
+              dashboardData?.dashboardData?.hiredWorkers?.inactiveShifts ?? '0'
+            }
+          />
         </View>
-        {/* //Payments Section */}
-        <View style={[styles._sCardCommonStyle, {marginTop: 25}]}>
-          <Typography style={[styles._sCardHeadingText, {marginVertical: 0}]}>
-            Payments
-          </Typography>
-          <Typography style={styles._sCardManPaymentText}>
-            Manage Payments
-          </Typography>
+
+        {/* Payments */}
+        <View style={[styles.rowBetween, {marginTop: 25}]}>
+          <Typography style={styles.sectionHeading}>Payments</Typography>
+          <Typography style={styles.linkText}>Manage Payments</Typography>
         </View>
 
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles._sScrollContainer}
           data={[
-            {id: '1', title: 'Pending', value: '6376'},
-            {id: '2', title: 'Processed', value: '2444'},
-            {id: '3', title: 'Total Expenditure', value: '987'},
+            {id: '1', title: 'Pending', value: '0'},
+            {id: '2', title: 'Processed', value: '0'},
+            {id: '3', title: 'Total Expenditure', value: '0'},
           ]}
+          contentContainerStyle={styles._sScrollContainer}
           keyExtractor={item => item.id}
           renderItem={({item}) => (
             <CommonCard
               title={item.title}
               value={item.value}
-              cardStyle={styles._sPaymentCard}
+              cardStyle={styles.paymentCard}
             />
           )}
         />
 
-        {/* --- Upcoming Shifts Heading --- */}
-        <View style={[styles._sCardCommonStyle, {marginTop: 10}]}>
-          <Typography style={[styles._sCardHeadingText, {marginVertical: 10}]}>
-            Upcoming Shifts
-          </Typography>
+        {/* Upcoming Shifts */}
+        <View style={[styles.rowBetween, {marginTop: 20}]}>
+          <Typography style={styles.sectionHeading}>Upcoming Shifts</Typography>
           <TouchableOpacity
             ref={timeframeRef}
             onPress={() => {
@@ -189,15 +223,16 @@ const DashboardScreen = () => {
                 );
               }
             }}>
-            <Typography style={styles._sCardManPaymentText}>
+            <Typography style={styles.linkText}>
               Timeframe: {selectedTimeframe}
             </Typography>
           </TouchableOpacity>
         </View>
-        {/* --- Search Input --- */}
+
+        {/* Search */}
         <View style={styles.searchContainer}>
           <TextInput
-            placeholder="Search by Name/Email"
+            placeholder="Search by Name"
             style={styles.searchInput}
             placeholderTextColor="#A9A9A9"
             value={search}
@@ -206,35 +241,56 @@ const DashboardScreen = () => {
           <Feather name="search" size={20} color="#A9A9A9" />
         </View>
 
-        {/* --- FlatList --- */}
+        {/* FlatList - Upcoming Shifts */}
         <FlatList
           data={filteredData}
-          keyExtractor={item => item.id}
-          renderItem={({item}) => (
-            <View style={styles.userCard}>
-              <View style={styles.userRow}>
-                <Image
-                  source={require('@/assets/images/userAvatar.png')}
-                  style={styles.userIcon}
-                />
-                <Typography style={styles.userName}>{item.name}</Typography>
-              </View>
-              <Typography style={styles.userDetails}>
-                Date: {item.date} | Status:{' '}
-                <Typography style={{color: '#3371EB'}}>
-                  {item.status}
+          keyExtractor={item => item._id}
+          showsVerticalScrollIndicator={false}
+          renderItem={({item}) => {
+            const assignee = item.assignees?.[0];
+            const start = new Date(item.startDate);
+            const end = new Date(item.endDate);
+            const formatDate = (d: Date) =>
+              d.toLocaleString('en-US', {month: 'short', day: 'numeric'});
+            const status =
+              item.status.charAt(0).toUpperCase() +
+              item.status.slice(1).replace('_', ' ');
+
+            return (
+              <View style={styles.userCard}>
+                <View style={styles.userRow}>
+                  <Image
+                    source={require('@/assets/images/userProfile.png')}
+                    style={styles.userIcon}
+                  />
+                  <Typography style={styles.userName}>
+                    {assignee?.first_name} {assignee?.last_name}
+                  </Typography>
+                </View>
+
+                <Typography style={styles.userDetails}>
+                  {formatDate(start)} - {formatDate(end)}
                 </Typography>
-              </Typography>
-            </View>
-          )}
-          ListEmptyComponent={
-            <Typography style={{textAlign: 'center', marginTop: 20}}>
-              No users found.
+                <Typography style={styles.userDetails}>
+                  {item.startTime} - {item.endTime}
+                </Typography>
+
+                <View style={{flexDirection: 'row', marginTop: 4}}>
+                  <Typography style={styles.userDetails}>Status: </Typography>
+                  <Typography style={styles.statusText}>{status}</Typography>
+                </View>
+              </View>
+            );
+          }}
+          ListEmptyComponent={() => (
+            <Typography style={styles.emptyText}>
+              No upcoming shifts found.
             </Typography>
-          }
+          )}
+          contentContainerStyle={{paddingBottom: 150}}
         />
 
-        {/* --- Dropdown Modal --- */}
+        {/* Dropdown */}
         <Modal visible={showDropdown} transparent animationType="fade">
           <Pressable style={{flex: 1}} onPress={() => setShowDropdown(false)}>
             <View
@@ -246,52 +302,40 @@ const DashboardScreen = () => {
                   left: dropdownPosition.x,
                 },
               ]}>
-              {timeframes.map((item, index) => (
+              {timeframes.map((t, i) => (
                 <TouchableOpacity
-                  key={index}
-                  onPress={() => handleSelectTimeframe(item)}>
-                  <Typography style={styles.dropdownItem}>{item}</Typography>
+                  key={i}
+                  onPress={() => handleSelectTimeframe(t)}>
+                  <Typography style={styles.dropdownItem}>{t}</Typography>
                 </TouchableOpacity>
               ))}
             </View>
           </Pressable>
         </Modal>
       </View>
-      <View style={{height: 100}} />
     </DrawerHeaderWrapper>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: 10,
-    marginTop: 60,
-  },
-  cardImgStyle: {
-    height: 22,
-    width: 22,
-    resizeMode: 'contain',
-  },
-  _sCardQuickText: {
-    color: '#FCA311',
-    fontSize: 20,
-    fontWeight: '600',
-  },
-  _sCardMainContainer: {
+  container: {padding: 8},
+  loaderContainer: {flex: 1, justifyContent: 'center', alignItems: 'center'},
+  loaderText: {marginTop: 10, color: '#666'},
+  quickText: {color: '#FCA311', fontSize: 20, fontWeight: '600'},
+  summaryContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 10,
   },
-  _sIconJobStyle: {
+  jobCard: {
     borderWidth: 1.5,
     borderColor: '#E8E8E8',
     padding: 5,
     borderRadius: 10,
     width: '48%',
   },
-  _sJobWallet: {
+  jobCardInner: {paddingHorizontal: 10, marginTop: 10},
+  jobIconContainer: {
     backgroundColor: '#EEF3FF',
     height: 40,
     width: 40,
@@ -299,49 +343,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 2,
   },
-  _sJobButtonContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    alignSelf: 'center',
-    backgroundColor: '#EEF3FF',
-    height: 42,
-    width: '98%',
-    borderRadius: 10,
-    marginTop: 15,
-    marginBottom: 5,
-  },
-  _sCardHeadingText: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#333333',
-    marginVertical: 25,
-  },
-  _sCardManPaymentText: {
-    color: '#3371EB',
-    textDecorationLine: 'underline',
-  },
-  _sCardCommonStyle: {
+  cardImg: {height: 22, width: 22, resizeMode: 'contain'},
+  labelText: {color: '#676767'},
+  valueText: {fontSize: 22, fontWeight: '500'},
+  cardButton: {marginTop: 15, alignSelf: 'center'},
+  sectionHeading: {fontSize: 20, fontWeight: '600', color: '#333'},
+  rowBetween: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
-
-  _sScrollContainer: {
+  linkText: {color: '#3371EB', textDecorationLine: 'underline'},
+  paymentCard: {width: 160, marginHorizontal: 4},
+  searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    height: 150,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    marginVertical: 15,
   },
-  _sPaymentCard: {
-    width: 160,
-  },
-  dropdownBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.1)',
-    justifyContent: 'flex-end',
-    alignItems: 'flex-end',
+  searchInput: {flex: 1, height: 42, fontSize: 14, color: '#000'},
+  userCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
     padding: 10,
+    marginVertical: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 3,
   },
+  userRow: {flexDirection: 'row', alignItems: 'center', marginBottom: 8},
+  userIcon: {width: 36, height: 36, borderRadius: 18, marginRight: 10},
+  userName: {fontSize: 16, fontWeight: '600', color: '#222'},
+  userDetails: {fontSize: 14, color: '#555', marginTop: 2},
+  statusText: {color: '#3371EB', fontWeight: '600', marginTop: 2},
+  emptyText: {textAlign: 'center', color: '#999', marginVertical: 20},
   dropdownContainer: {
     backgroundColor: '#fff',
     borderRadius: 10,
@@ -354,57 +393,12 @@ const styles = StyleSheet.create({
     shadowOffset: {width: 0, height: 2},
     shadowRadius: 4,
   },
-  dropdownItem: {
-    paddingVertical: 10,
-    color: '#15443F',
-    fontSize: 16,
-  },
-  searchContainer: {
+  dropdownItem: {paddingVertical: 10, color: '#15443F', fontSize: 16},
+  _sScrollContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E8E8E8',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    marginVertical: 15,
-  },
-  searchIcon: {
-    width: 18,
-    height: 18,
-    marginRight: 8,
-  },
-  searchInput: {
-    flex: 1,
-    height: 42,
-    fontSize: 14,
-    color: '#000',
-  },
-  userCard: {
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 12,
-    backgroundColor: '#fff',
-  },
-  userRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  userIcon: {
-    width: 24,
-    height: 24,
-    marginRight: 10,
-  },
-  userName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-  },
-  userDetails: {
-    fontSize: 13,
-    color: '#666',
+    gap: 10,
+    height: 150,
   },
 });
 
