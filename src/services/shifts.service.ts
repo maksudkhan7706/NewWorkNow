@@ -11,7 +11,7 @@ export const shiftApiSlice = apiSlice.injectEndpoints({
       query: ({page, limit}) => {
         console.log('Fetching shifts with:', {page, limit});
         return {
-          url: '/shifts/listing',
+          url: '/shifts',
           params: {page, limit},
         };
       },

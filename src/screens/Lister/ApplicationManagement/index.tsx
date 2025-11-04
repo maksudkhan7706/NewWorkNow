@@ -65,28 +65,38 @@ const ApplicationManagement: React.FC = () => {
 
   const renderItem: ListRenderItem<Application> = ({item}) => (
     <View style={styles.card}>
-      <Typography style={styles.jobTitle}>{item.applicantName}</Typography>
-      <Typography
-        style={[
-          styles.status,
-          {
-            textTransform: 'capitalize',
-            color:
-              ApplicationStatusColor[
-                ApplicationStatus[
-                  item.applicationStatus
-                ] as keyof typeof ApplicationStatusColor
-              ] || '#9E9E9E',
-          },
-        ]}>
-        {ApplicationStatus[item.applicationStatus]}
-      </Typography>
-      <Typography style={styles.meta}>
-        Application Date: {formatDate(item.appliedAt)}
-      </Typography>
-      <Typography style={styles.meta}>Rating & Reviews: 0</Typography>
+      <View style={{flexDirection: 'row', marginTop: 4}}>
+        <Typography style={styles.userDetails}>Worker Name: </Typography>
+        <Typography style={styles.jobTitle}>{item.applicantName}</Typography>
+      </View>
+
+      <View style={{flexDirection: 'row', marginTop: 4}}>
+        <Typography style={styles.userDetails}>Application Date: </Typography>
+        <Typography style={styles.jobTitle}>
+          {formatDate(item.appliedAt)}
+        </Typography>
+      </View>
+
+      <View style={{flexDirection: 'row', marginTop: 4}}>
+        <Typography style={styles.userDetails}>Status: </Typography>
+        <Typography
+          style={[
+            styles.jobTitle,
+            {
+              textTransform: 'capitalize',
+            },
+          ]}>
+          {item?.applicationStatus}
+        </Typography>
+      </View>
+      <View style={{flexDirection: 'row', marginTop: 4}}>
+        <Typography style={styles.userDetails}>Job Description: </Typography>
+        <Typography style={styles.jobTitle}>{item.jobDescription}</Typography>
+      </View>
     </View>
   );
+
+  console.log('ApplicationManagement data ', data);
 
   return (
     <DrawerHeaderWrapper headerTitle="Application Management">
@@ -205,8 +215,9 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     position: 'relative',
   },
-  jobTitle: {fontSize: 16, fontWeight: '600', color: '#222'},
-  status: {fontSize: 14, marginVertical: 4, fontWeight: '500'},
+  jobTitle: {fontSize: 15, fontWeight: '600', color: '#222'},
+  userDetails: {fontSize: 14, color: '#555', marginTop: 2},
+  status: {fontSize: 14, fontWeight: '500'},
   meta: {fontSize: 13, color: '#444'},
   moreIcon: {position: 'absolute', top: 14, right: 14},
 

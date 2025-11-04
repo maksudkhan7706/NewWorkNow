@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import {
   StyleSheet,
   View,
@@ -12,20 +12,38 @@ import {useNavigation} from '@react-navigation/native';
 import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
 import CustomDropdown from '@/components/ui/CustomDropdown';
 import Feather from 'react-native-vector-icons/Feather';
+import {useFetchJobSeekersQuery} from '@/services/jobSeekers.service';
+
+// ✅ Type definitions for seekers
+interface Seeker {
+  name: string;
+  time: string;
+  date: string;
+  skills: string[];
+  status: string;
+  tab: string;
+  location: string;
+  industry: string;
+}
 
 const GigSeekerManagement = () => {
   const navigation = useNavigation();
+  const {data, isLoading} = useFetchJobSeekersQuery({
+    page: 1,
+    limit: 10,
+  });
 
-  const [activeTab, setActiveTab] = useState('all'); // 👈 New state
-  const [industry, setIndustry] = useState('');
-  const [location, setLocation] = useState('');
-  const [rating, setRating] = useState('');
+  const [activeTab, setActiveTab] = useState('all');
+  const [industry, setIndustry] = useState('all');
+  const [location, setLocation] = useState('all');
+  const [rating, setRating] = useState('any');
   const [search, setSearch] = useState('');
 
   const industryOptions = [
     {label: 'All Skills', value: 'all'},
     {label: 'Cleaning', value: 'cleaning'},
     {label: 'Security', value: 'security'},
+    {label: 'Construction', value: 'construction'},
   ];
 
   const locationOptions = [
@@ -40,56 +58,64 @@ const GigSeekerManagement = () => {
     {label: '4 Star', value: '4'},
   ];
 
-  const seekers = [
-    {
-      name: 'Arun Verma',
-      time: '08:00 AM-04:00PM',
-      date: '12/15/2024',
-      skills: ['Customer service'],
-      status: 'Incoming',
-      tab: 'applied',
-    },
-    {
-      name: 'Sarah Johnson',
-      time: '08:00 AM-04:00PM',
-      date: '12/15/2024',
-      skills: ['Cleaning', 'Maintenance'],
-      status: 'Confirmed',
-      tab: 'hired',
-    },
-    {
-      name: 'Mike Chen',
-      time: '08:00 AM-04:00PM',
-      date: '12/15/2024',
-      skills: ['Security'],
-      status: 'Completed',
-      tab: 'all',
-    },
-    {
-      name: 'John Doe',
-      time: '09:00 AM-05:00PM',
-      date: '12/16/2024',
-      skills: ['Support'],
-      status: 'Completed',
-      tab: 'completed',
-    },
-    {
-      name: 'Alex Lee',
-      time: '10:00 AM-06:00PM',
-      date: '12/17/2024',
-      skills: ['Logistics'],
-      status: 'Blocked',
-      tab: 'blocked',
-    },
-  ];
+  // ✅ Extract seekers safely from API
+  const seekersFromApi = data?.seekers || [];
 
-  const filteredSeekers =
-    activeTab === 'all'
-      ? seekers
-      : seekers.filter(item => item.tab === activeTab);
+  // ✅ Format API data for UI
+  const formattedSeekers: Seeker[] = seekersFromApi.map((item: any) => ({
+    name: item?.seekerName || 'Unknown',
+    time: `${item?.shiftStartTime || '-'}-${item?.shiftEndTime || '-'}`,
+    date: item?.shiftStartDate
+      ? new Date(item.shiftStartDate).toLocaleDateString('en-GB')
+      : '-',
+    skills: item?.jobRequiredSkills || [],
+    status:
+      item?.shiftStatus === 'completed'
+        ? 'Completed'
+        : item?.applicationStatus === 'applied'
+        ? 'Incoming'
+        : 'Confirmed',
+    tab:
+      item?.shiftStatus === 'completed'
+        ? 'completed'
+        : item?.applicationStatus === 'applied'
+        ? 'applied'
+        : 'hired',
+    location: item?.jobWorkLocation?.toLowerCase() || '',
+    industry: item?.jobIndustry?.toLowerCase() || '',
+  }));
 
-  const renderCard = (item, index) => (
-    <View key={index} style={styles.card}>
+  // ✅ Apply all filters + search
+  const filteredSeekers = useMemo(() => {
+    return formattedSeekers.filter(item => {
+      const matchesTab = activeTab === 'all' || item.tab === activeTab;
+      const matchesIndustry =
+        industry === 'all' ||
+        item.industry.toLowerCase().includes(industry.toLowerCase());
+      const matchesLocation =
+        location === 'all' ||
+        item.location.toLowerCase().includes(location.toLowerCase());
+      const matchesSearch =
+        search === '' ||
+        item.name.toLowerCase().includes(search.toLowerCase()) ||
+        item.skills.some(skill =>
+          skill.toLowerCase().includes(search.toLowerCase()),
+        );
+      const matchesRating = rating === 'any'; // (future logic)
+
+      return (
+        matchesTab &&
+        matchesIndustry &&
+        matchesLocation &&
+        matchesSearch &&
+        matchesRating
+      );
+    });
+  }, [formattedSeekers, activeTab, industry, location, rating, search]);
+
+  // ✅ Render Card
+  const renderCard = ({item}: {item: Seeker}) => (
+    <View style={styles.card}>
       <View style={styles.cardHeaderRow}>
         <View style={styles.cardHeader}>
           <Feather name="user" size={16} color="#333" />
@@ -129,6 +155,7 @@ const GigSeekerManagement = () => {
             </View>
           ))}
         </View>
+
         <TouchableOpacity
           style={[
             styles.statusContainer,
@@ -154,9 +181,13 @@ const GigSeekerManagement = () => {
     </View>
   );
 
+  if (isLoading) {
+    return <Typography>Loading...</Typography>;
+  }
+
   return (
     <DrawerHeaderWrapper headerTitle="Seeker Management">
-      {/*Tabs */}
+      {/* Tabs */}
       <View style={styles.tabsRow}>
         {['all', 'applied', 'hired', 'completed', 'blocked'].map(tab => (
           <TouchableOpacity
@@ -179,7 +210,7 @@ const GigSeekerManagement = () => {
         ))}
       </View>
 
-      {/*Search Input + Filter Icon */}
+      {/* Search Bar */}
       <View style={styles.searchRow}>
         <TextInput
           placeholder="Search seekers"
@@ -193,7 +224,7 @@ const GigSeekerManagement = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Dropdowns */}
+      {/* Filters */}
       <View style={styles.filtersRow}>
         <CustomDropdown
           placeholder="All Skills"
@@ -215,13 +246,21 @@ const GigSeekerManagement = () => {
         />
       </View>
 
-      {/* List */}
-      <FlatList
-        data={filteredSeekers}
-        keyExtractor={(_, index) => index.toString()}
-        renderItem={({item, index}) => renderCard(item, index)}
-        contentContainerStyle={{paddingBottom: 100}}
-      />
+      {/* List or No Data */}
+      {filteredSeekers.length > 0 ? (
+        <FlatList
+          data={filteredSeekers}
+          keyExtractor={(_, index) => index.toString()}
+          renderItem={renderCard}
+          contentContainerStyle={{paddingBottom: 100}}
+        />
+      ) : (
+        <View style={{marginTop: 50, alignItems: 'center'}}>
+          <Typography style={{fontSize: 16, color: '#777'}}>
+            No seekers found
+          </Typography>
+        </View>
+      )}
     </DrawerHeaderWrapper>
   );
 };
@@ -251,7 +290,6 @@ const styles = StyleSheet.create({
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    // marginHorizontal: 10,
   },
   searchInput: {
     flex: 1,
@@ -270,14 +308,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 15,
-    // marginHorizontal: 10,
   },
   card: {
     backgroundColor: '#fff',
     borderRadius: 12,
-    marginTop:10,
-    marginHorizontal:5,
-    // margin: 10,
+    marginTop: 10,
+    marginHorizontal: 5,
     padding: 12,
     shadowColor: '#000',
     shadowOpacity: 0.1,

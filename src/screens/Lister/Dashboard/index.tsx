@@ -267,14 +267,20 @@ const DashboardScreen = () => {
                     {assignee?.first_name} {assignee?.last_name}
                   </Typography>
                 </View>
-
-                <Typography style={styles.userDetails}>
-                  {formatDate(start)} - {formatDate(end)}
-                </Typography>
-                <Typography style={styles.userDetails}>
-                  {item.startTime} - {item.endTime}
-                </Typography>
-
+                <View style={{flexDirection: 'row', marginTop: 4}}>
+                  <Typography style={styles.userDetails}>Date In: </Typography>
+                  <Typography style={styles.userDetails}>
+                    {formatDate(start)} - {formatDate(end)}
+                  </Typography>
+                </View>
+                <View style={{flexDirection: 'row', marginTop: 4}}>
+                  <Typography style={styles.userDetails}>
+                    Shift Time:{' '}
+                  </Typography>
+                  <Typography style={styles.userDetails}>
+                    {item.startTime} - {item.endTime}
+                  </Typography>
+                </View>
                 <View style={{flexDirection: 'row', marginTop: 4}}>
                   <Typography style={styles.userDetails}>Status: </Typography>
                   <Typography style={styles.statusText}>{status}</Typography>
@@ -287,7 +293,7 @@ const DashboardScreen = () => {
               No upcoming shifts found.
             </Typography>
           )}
-          contentContainerStyle={{paddingBottom: 150}}
+          contentContainerStyle={{paddingBottom: 200}}
         />
 
         {/* Dropdown */}
@@ -374,6 +380,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 6,
     elevation: 3,
+    marginHorizontal: 3,
   },
   userRow: {flexDirection: 'row', alignItems: 'center', marginBottom: 8},
   userIcon: {width: 36, height: 36, borderRadius: 18, marginRight: 10},

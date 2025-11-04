@@ -11,7 +11,7 @@ export const applicationApiSlice = apiSlice.injectEndpoints({
       query: ({page, limit, search}) => {
         console.log('Fetching applications with:', {page, limit, search});
         return {
-          url: '/jobs/job-applications',
+          url: '/jobs/applications',
           params: {page, limit, searchText: search},
         };
       },
