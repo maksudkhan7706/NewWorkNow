@@ -9,6 +9,7 @@ import {
   Pressable,
   ListRenderItem,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
 import Feather from 'react-native-vector-icons/Feather';
@@ -70,7 +71,12 @@ const JobManagement: React.FC = () => {
   }, [search, triggerFetch]);
 
   const renderItem: ListRenderItem<Job> = ({item}) => (
-    <View style={styles.card}>
+    <TouchableOpacity
+      style={styles.card}
+      onPress={() => {
+        navigation.navigate('JobDetails', {jobId: item._id});
+      }}
+      activeOpacity={0.7}>
       <Typography style={styles.jobTitle}>{item.jobTitle}</Typography>
       <Typography
         style={[
@@ -93,13 +99,14 @@ const JobManagement: React.FC = () => {
       </Typography>
       <TouchableOpacity
         style={styles.moreIcon}
-        onPress={() => {
+        onPress={e => {
+          e.stopPropagation();
           setSelectedJobId(item._id);
           setMenuVisible(true);
         }}>
         <Feather name="more-vertical" size={20} color="#333" />
       </TouchableOpacity>
-    </View>
+    </TouchableOpacity>
   );
 console.log('data =========>>>>>',data);
 
@@ -149,15 +156,28 @@ console.log('data =========>>>>>',data);
             styles.listContent,
             {paddingBottom: tabBarHeight + 16},
           ]}
+          refreshControl={
+            <RefreshControl
+              refreshing={isFetching && page === 1}
+              onRefresh={() => {
+                dispatch(setPage(1));
+                refetch();
+              }}
+              colors={['#FCA311']}
+              tintColor="#FCA311"
+            />
+          }
           ListFooterComponent={
-            isFetching ? (
+            isFetching && page > 1 ? (
               <Typography style={styles.loading}>Loading…</Typography>
-            ) : !data?.hasMore ? (
+            ) : !data?.hasMore && data?.jobs?.length ? (
               <Typography style={styles.end}>— End of list —</Typography>
             ) : null
           }
           ListEmptyComponent={
-            <Typography style={styles.empty}>No jobs found!</Typography>
+            <Typography style={styles.empty}>
+              {search ? 'No matching jobs found!' : 'No jobs found!'}
+            </Typography>
           }
           showsVerticalScrollIndicator={false}
         />
@@ -176,8 +196,17 @@ console.log('data =========>>>>>',data);
                   key={action}
                   style={styles.menuItem}
                   onPress={() => {
-                    console.log(action, selectedJobId);
                     setMenuVisible(false);
+                    if (selectedJobId) {
+                      if (action === 'View') {
+                        navigation.navigate('JobDetails', {jobId: selectedJobId});
+                      } else if (action === 'Edit') {
+                        // TODO: Navigate to update screen
+                        // navigation.navigate('UpdateJob', {jobId: selectedJobId});
+                      } else if (action === 'Close') {
+                        // TODO: Implement close job functionality
+                      }
+                    }
                   }}>
                   <Typography style={styles.menuText}>{action}</Typography>
                 </TouchableOpacity>

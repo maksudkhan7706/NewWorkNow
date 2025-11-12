@@ -7,7 +7,10 @@ import {
   TextInput,
   Modal,
   Image,
+  RefreshControl,
 } from 'react-native';
+import {useNavigation} from '@react-navigation/native';
+import {NavigationProp} from '@react-navigation/native';
 import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
 import Typography from '@/components/ui/Typography';
 import Feather from 'react-native-vector-icons/Feather';
@@ -19,9 +22,10 @@ import {
   useFetchShiftsQuery,
   useLazyFetchShiftsQuery,
 } from '@/services/shifts.service';
-import {nextPage} from '@/store/slices/pagination.slice';
+import {nextPage, setPage} from '@/store/slices/pagination.slice';
 import {selectCurrentPage} from '@/store/slices/pagination.selector';
 import {Shift} from '@/types/shifts';
+import {RootStackParamList} from '@/utils/intefaces';
 const filters = [
   {
     placeholder: 'Location',
@@ -67,14 +71,20 @@ const ShiftManagement: React.FC = () => {
   const tabBarHeight = useBottomTabBarHeight();
   const page = useSelector(selectCurrentPage);
   const dispatch = useDispatch();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
 
   // filters
   const [industry, setIndustry] = useState('');
   const [time, setTime] = useState('');
   const [date, setDate] = useState<Date>(new Date());
+  const [search, setSearch] = useState('');
 
   // API hook
-  const {data, isFetching} = useFetchShiftsQuery({page, limit: 10});
+  const {data, isFetching, refetch} = useFetchShiftsQuery({
+    page,
+    limit: 10,
+    search: search || undefined,
+  });
   const [triggerFetch] = useLazyFetchShiftsQuery();
 
   // pagination load more
@@ -157,8 +167,18 @@ const ShiftManagement: React.FC = () => {
         activeOpacity={1}
         onPressOut={() => setMenuVisibleId(null)}>
         <View style={styles.menuBox}>
-          {['Edit', 'Delete', 'View'].map(action => (
-            <TouchableOpacity key={action} style={styles.menuItem}>
+          {['View', 'Edit', 'Delete'].map(action => (
+            <TouchableOpacity
+              key={action}
+              style={styles.menuItem}
+              onPress={() => {
+                setMenuVisibleId(null);
+                if (action === 'View') {
+                  navigation.navigate('ShiftDetails', {shiftId});
+                } else if (action === 'Edit') {
+                  // TODO: Navigate to update screen
+                }
+              }}>
               <Typography>{action}</Typography>
             </TouchableOpacity>
           ))}
@@ -181,14 +201,23 @@ const ShiftManagement: React.FC = () => {
   };
 
   const renderItem = ({item}: {item: Shift}) => (
-    <View style={styles.card}>
+    <TouchableOpacity
+      style={styles.card}
+      onPress={() => {
+        navigation.navigate('ShiftDetails', {shiftId: item._id});
+      }}
+      activeOpacity={0.7}>
       <View style={styles.headerRow}>
         <Typography style={styles.role}>
           {item.jobId.jobTitle} - {item.jobId.preferredShift}
         </Typography>
-        {/* <TouchableOpacity onPress={() => setMenuVisibleId(item.shiftId)}>
+        <TouchableOpacity
+          onPress={e => {
+            e.stopPropagation();
+            setMenuVisibleId(item.shiftId);
+          }}>
           <Feather name="more-vertical" size={20} color="#333" />
-        </TouchableOpacity> */}
+        </TouchableOpacity>
       </View>
       <View style={styles.commonRow}>
         <View style={{backgroundColor: '#DBDBDB', height: 30, width: 30}} />
@@ -217,10 +246,9 @@ const ShiftManagement: React.FC = () => {
       </View>
 
       {renderMenuModal(item.shiftId)}
-    </View>
+    </TouchableOpacity>
   );
 
-  const [search, setSearch] = useState('');
   const filteredData = (data?.shifts ?? []).filter(item => {
     const text = search.toLowerCase();
     return (
@@ -283,10 +311,21 @@ const ShiftManagement: React.FC = () => {
           {paddingBottom: tabBarHeight + 16},
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isFetching}
+            onRefresh={() => {
+              dispatch(setPage(1));
+              refetch();
+            }}
+            colors={['#FCA311']}
+            tintColor="#FCA311"
+          />
+        }
         ListFooterComponent={
-          isFetching ? (
+          isFetching && page > 1 ? (
             <Typography style={styles.loading}>Loading…</Typography>
-          ) : !data?.hasMore ? (
+          ) : !data?.hasMore && data?.shifts?.length ? (
             <Typography style={styles.end}>— End of list —</Typography>
           ) : null
         }

@@ -8,9 +8,11 @@ import {
   Modal,
   Pressable,
   ListRenderItem,
+  RefreshControl,
 } from 'react-native';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
 import Feather from 'react-native-vector-icons/Feather';
+import {NavigationProp, useNavigation} from '@react-navigation/native';
 
 import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
 import Typography from '@/components/ui/Typography';
@@ -27,9 +29,11 @@ import {
   ApplicationStatusColor,
 } from '@/types/application';
 import {formatDate} from '@/utils/functions';
+import {RootStackParamList} from '@/utils/intefaces';
 
 const ApplicationManagement: React.FC = () => {
   const tabBarHeight = useBottomTabBarHeight();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
 
   const [search, setSearch] = useState('');
   const page = useSelector(selectCurrentPage);
@@ -37,7 +41,7 @@ const ApplicationManagement: React.FC = () => {
   const [menuVisible, setMenuVisible] = useState(false);
   const dispatch = useDispatch();
 
-  const {data, isFetching} = useFetchApplicationsQuery({
+  const {data, isFetching, refetch} = useFetchApplicationsQuery({
     page,
     limit: 10,
     search,
@@ -64,7 +68,14 @@ const ApplicationManagement: React.FC = () => {
   };
 
   const renderItem: ListRenderItem<Application> = ({item}) => (
-    <View style={styles.card}>
+    <TouchableOpacity
+      style={styles.card}
+      onPress={() => {
+        navigation.navigate('ApplicationDetails', {
+          applicationId: item.applicationId,
+        });
+      }}
+      activeOpacity={0.7}>
       <View style={{flexDirection: 'row', marginTop: 4}}>
         <Typography style={styles.userDetails}>Worker Name: </Typography>
         <Typography style={styles.jobTitle}>{item.applicantName}</Typography>
@@ -93,7 +104,7 @@ const ApplicationManagement: React.FC = () => {
         <Typography style={styles.userDetails}>Job Description: </Typography>
         <Typography style={styles.jobTitle}>{item.jobDescription}</Typography>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   console.log('ApplicationManagement data ', data);
@@ -136,15 +147,28 @@ const ApplicationManagement: React.FC = () => {
             styles.listContent,
             {paddingBottom: tabBarHeight + 16},
           ]}
+          refreshControl={
+            <RefreshControl
+              refreshing={isFetching && page === 1}
+              onRefresh={() => {
+                dispatch(setPage(1));
+                refetch();
+              }}
+              colors={['#FCA311']}
+              tintColor="#FCA311"
+            />
+          }
           ListFooterComponent={
-            isFetching ? (
+            isFetching && page > 1 ? (
               <Typography style={styles.loading}>Loading…</Typography>
-            ) : !data?.hasMore ? (
+            ) : !data?.hasMore && data?.applications?.length ? (
               <Typography style={styles.end}>— End of list —</Typography>
             ) : null
           }
           ListEmptyComponent={
-            <Typography style={styles.empty}>No applications found!</Typography>
+            <Typography style={styles.empty}>
+              {search ? 'No matching applications found!' : 'No applications found!'}
+            </Typography>
           }
           showsVerticalScrollIndicator={false}
         />

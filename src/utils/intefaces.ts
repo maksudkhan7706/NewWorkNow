@@ -10,6 +10,12 @@ export type RootStackParamList = {
   HomeScreen: {role?: Role};
   ProfileScreen: undefined;
   CreateNewJobSection: undefined;
-
-  // add other routes as needed
+  JobDetails: {jobId: string};
+  ApplicationDetails: {applicationId: string};
+  ShiftDetails: {shiftId: string};
+  SeekerDetails: {seekerId: string; applicationId?: string};
+  UpdateJob: {jobId: string};
+  SeekerJobDetails: {jobId: string};
+  SavedSearches: undefined;
+  Tabs: {screen?: string; params?: any};
 };

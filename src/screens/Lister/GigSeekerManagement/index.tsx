@@ -9,10 +9,12 @@ import {
 } from 'react-native';
 import Typography from '@/components/ui/Typography';
 import {useNavigation} from '@react-navigation/native';
+import {NavigationProp} from '@react-navigation/native';
 import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
 import CustomDropdown from '@/components/ui/CustomDropdown';
 import Feather from 'react-native-vector-icons/Feather';
-import {useFetchJobSeekersQuery} from '@/services/jobSeekers.service';
+import {useFetchSeekersQuery} from '@/services/seeker.service';
+import {RootStackParamList} from '@/utils/intefaces';
 
 // ✅ Type definitions for seekers
 interface Seeker {
@@ -24,11 +26,13 @@ interface Seeker {
   tab: string;
   location: string;
   industry: string;
+  seekerId: string;
+  applicationId: string;
 }
 
 const GigSeekerManagement = () => {
-  const navigation = useNavigation();
-  const {data, isLoading} = useFetchJobSeekersQuery({
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const {data, isLoading} = useFetchSeekersQuery({
     page: 1,
     limit: 10,
   });
@@ -83,6 +87,8 @@ const GigSeekerManagement = () => {
         : 'hired',
     location: item?.jobWorkLocation?.toLowerCase() || '',
     industry: item?.jobIndustry?.toLowerCase() || '',
+    seekerId: item?.seekerId || '',
+    applicationId: item?.applicationId || '',
   }));
 
   // ✅ Apply all filters + search
@@ -115,7 +121,15 @@ const GigSeekerManagement = () => {
 
   // ✅ Render Card
   const renderCard = ({item}: {item: Seeker}) => (
-    <View style={styles.card}>
+    <TouchableOpacity
+      style={styles.card}
+      onPress={() => {
+        navigation.navigate('SeekerDetails', {
+          seekerId: item.seekerId || '',
+          applicationId: item.applicationId,
+        });
+      }}
+      activeOpacity={0.7}>
       <View style={styles.cardHeaderRow}>
         <View style={styles.cardHeader}>
           <Feather name="user" size={16} color="#333" />
@@ -178,7 +192,7 @@ const GigSeekerManagement = () => {
           </Typography>
         </TouchableOpacity>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   if (isLoading) {

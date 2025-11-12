@@ -1,70 +1,42 @@
 import apiSlice from './api';
-
-// Types for Dashboard data
-export interface DashboardData {
-  activeJobs: number;
-  totalApplications: number;
-  hiredWorkers: {
-    activeShifts: number;
-    inactiveShifts: number;
-  };
-}
-
-// Types for Upcoming Shifts
-export interface ShiftAssignee {
-  _id: string;
-  first_name: string;
-  last_name: string;
-}
-
-export interface UpcomingShift {
-  _id: string;
-  jobId: {
-    _id: string;
-  };
-  startDate: string;
-  endDate: string;
-  startTime: string;
-  endTime: string;
-  status: string;
-  assignees: ShiftAssignee[];
-  shiftId: string;
-}
-
-export interface UpcomingShiftsResponse {
-  upcomingShifts: UpcomingShift[];
-  total: number;
-  limit: number;
-  page: number;
-  totalPages: number;
-}
+import {
+  DashboardStatsResponse,
+  DashboardUpcomingShiftsResponse,
+  DashboardUpcomingShiftsItem,
+  SeekerDashboardStatsResponse,
+  RecommendedGigsResponse,
+  RecommendedGig,
+  SeekerApplicationsResponse,
+  SeekerEarningsResponse,
+} from '@/types/dashboard';
 
 // Inject endpoints
 export const dashboardApiSlice = apiSlice.injectEndpoints({
   endpoints: builder => ({
-    // ✅ Dashboard Summary
-    fetchDashboard: builder.query<{ dashboardData: DashboardData }, void>({
+    // Lister Dashboard Summary
+    fetchDashboard: builder.query<DashboardStatsResponse, void>({
       query: () => ({
         url: '/dashboard',
       }),
-      transformResponse: (response: { data: DashboardData }) => {
-        return {
-          dashboardData: response.data,
-        };
-      },
+      transformResponse: (response: {data: DashboardStatsResponse}) =>
+        response.data,
     }),
 
-    // ✅ Upcoming Shifts
+    // Lister Upcoming Shifts
     fetchUpcomingShifts: builder.query<
-      { shifts: UpcomingShift[]; total: number; hasMore: boolean },
-      { page: number; limit: number }
+      {shifts: DashboardUpcomingShiftsItem[]; total: number; hasMore: boolean},
+      {page: number; limit: number; search?: string}
     >({
-      query: ({ page, limit }) => ({
+      query: ({page, limit, search}) => ({
         url: '/dashboard/upcoming-shifts',
-        params: { page, limit },
+        params: {page, limit, ...(search ? {searchText: search} : {})},
       }),
-      transformResponse: (response: { data: UpcomingShiftsResponse }, _, arg) => {
-        const { upcomingShifts, total } = response.data;
+      transformResponse: (
+        response: {data: DashboardUpcomingShiftsResponse},
+        _,
+        arg,
+      ) => {
+        const {upcomingShifts, total} = response.data;
         const fetchedSoFar = arg.page * arg.limit;
         return {
           shifts: upcomingShifts,
@@ -72,10 +44,10 @@ export const dashboardApiSlice = apiSlice.injectEndpoints({
           hasMore: fetchedSoFar < total,
         };
       },
-      serializeQueryArgs: ({ endpointName, queryArgs }) =>
-        `${endpointName}-${queryArgs.page}`,
+      serializeQueryArgs: ({endpointName, queryArgs}) =>
+        `${endpointName}-${queryArgs.search ?? ''}-${queryArgs.page}`,
 
-      merge: (currentCache, newCache, { arg }) => {
+      merge: (currentCache, newCache, {arg}) => {
         if (arg.page === 1) {
           currentCache.shifts = newCache.shifts;
         } else {
@@ -83,6 +55,183 @@ export const dashboardApiSlice = apiSlice.injectEndpoints({
         }
         currentCache.hasMore = newCache.hasMore;
       },
+    }),
+
+    // Seeker Dashboard Stats
+    getSeekerDashboardStats: builder.query<SeekerDashboardStatsResponse, void>(
+      {
+        query: () => ({
+          url: '/dashboard/seeker',
+        }),
+        transformResponse: (response: {data: SeekerDashboardStatsResponse}) =>
+          response.data,
+      },
+    ),
+
+    // Seeker Recommended Gigs
+    getSeekerRecommendedGigs: builder.query<
+      {gigs: RecommendedGig[]; hasMore: boolean},
+      {page: number; limit: number; search?: string; timeframe?: string}
+    >({
+      query: ({page, limit, search, timeframe}) => ({
+        url: '/dashboard/seeker/recommended-gigs',
+        params: {
+          page,
+          limit,
+          ...(search ? {searchText: search} : {}),
+          ...(timeframe ? {timeframe} : {}),
+        },
+      }),
+      transformResponse: (response: {data: RecommendedGigsResponse}, _, arg) => {
+        const {recommendedGigs, total} = response.data;
+        const fetchedSoFar = arg.page * arg.limit;
+        return {
+          gigs: recommendedGigs,
+          hasMore: fetchedSoFar < total,
+        };
+      },
+      serializeQueryArgs: ({endpointName, queryArgs}) =>
+        `${endpointName}-${queryArgs.search ?? ''}-${queryArgs.timeframe ?? ''}-${queryArgs.page}`,
+
+      merge: (currentCache, newCache, {arg}) => {
+        if (arg.page === 1) {
+          currentCache.gigs = newCache.gigs;
+        } else {
+          currentCache.gigs.push(...newCache.gigs);
+        }
+        currentCache.hasMore = newCache.hasMore;
+      },
+    }),
+
+    // Seeker Applications
+    getSeekerApplications: builder.query<
+      {applications: SeekerApplicationsResponse['applications']; hasMore: boolean},
+      {page: number; limit: number; status?: string}
+    >({
+      query: ({page, limit, status}) => ({
+        url: '/dashboard/seeker/applications',
+        params: {page, limit, ...(status ? {status} : {})},
+      }),
+      transformResponse: (response: {data: SeekerApplicationsResponse}, _, arg) => {
+        const {applications, total} = response.data;
+        const fetchedSoFar = arg.page * arg.limit;
+        return {
+          applications,
+          hasMore: fetchedSoFar < total,
+        };
+      },
+      serializeQueryArgs: ({endpointName, queryArgs}) =>
+        `${endpointName}-${queryArgs.status ?? ''}-${queryArgs.page}`,
+
+      merge: (currentCache, newCache, {arg}) => {
+        if (arg.page === 1) {
+          currentCache.applications = newCache.applications;
+        } else {
+          currentCache.applications.push(...newCache.applications);
+        }
+        currentCache.hasMore = newCache.hasMore;
+      },
+    }),
+
+    // Seeker Earnings
+    getSeekerEarnings: builder.query<
+      {earnings: SeekerEarningsResponse['earnings']; hasMore: boolean},
+      {page: number; limit: number}
+    >({
+      query: ({page, limit}) => ({
+        url: '/dashboard/seeker/earnings',
+        params: {page, limit},
+      }),
+      transformResponse: (response: {data: SeekerEarningsResponse}, _, arg) => {
+        const {earnings, total} = response.data;
+        const fetchedSoFar = arg.page * arg.limit;
+        return {
+          earnings,
+          hasMore: fetchedSoFar < total,
+        };
+      },
+      serializeQueryArgs: ({endpointName, queryArgs}) =>
+        `${endpointName}-${queryArgs.page}`,
+
+      merge: (currentCache, newCache, {arg}) => {
+        if (arg.page === 1) {
+          currentCache.earnings = newCache.earnings;
+        } else {
+          currentCache.earnings.push(...newCache.earnings);
+        }
+        currentCache.hasMore = newCache.hasMore;
+      },
+    }),
+
+    // Seeker Active Jobs
+    getSeekerActiveJobs: builder.query<
+      {gigs: RecommendedGig[]; hasMore: boolean},
+      {page: number; limit: number; search?: string}
+    >({
+      query: ({page, limit, search}) => ({
+        url: '/dashboard/seeker/active-jobs',
+        params: {page, limit, ...(search ? {searchText: search} : {})},
+      }),
+      transformResponse: (response: {data: RecommendedGigsResponse}, _, arg) => {
+        const {recommendedGigs, total} = response.data;
+        const fetchedSoFar = arg.page * arg.limit;
+        return {
+          gigs: recommendedGigs,
+          hasMore: fetchedSoFar < total,
+        };
+      },
+      serializeQueryArgs: ({endpointName, queryArgs}) =>
+        `${endpointName}-${queryArgs.search ?? ''}-${queryArgs.page}`,
+
+      merge: (currentCache, newCache, {arg}) => {
+        if (arg.page === 1) {
+          currentCache.gigs = newCache.gigs;
+        } else {
+          currentCache.gigs.push(...newCache.gigs);
+        }
+        currentCache.hasMore = newCache.hasMore;
+      },
+    }),
+
+    // Seeker Profile Updates
+    updateSeekerWorkExperience: builder.mutation<
+      {experience: number},
+      number
+    >({
+      query: experience => ({
+        url: '/dashboard/seeker/profile/work-experience',
+        method: 'PATCH',
+        body: {experience},
+      }),
+      transformResponse: (response: {data: {experience: number}}) =>
+        response.data,
+    }),
+
+    updateSeekerAvailability: builder.mutation<any, string[]>({
+      query: skills => ({
+        url: '/dashboard/seeker/profile/availability',
+        method: 'PATCH',
+        body: {skills},
+      }),
+      transformResponse: (response: {data: any}) => response.data,
+    }),
+
+    updateSeekerWorkLocation: builder.mutation<any, string>({
+      query: location => ({
+        url: '/dashboard/seeker/profile/work-location',
+        method: 'PATCH',
+        body: {location},
+      }),
+      transformResponse: (response: {data: any}) => response.data,
+    }),
+
+    updateSeekerIdentity: builder.mutation<any, string>({
+      query: identityDocument => ({
+        url: '/dashboard/seeker/profile/identity',
+        method: 'PATCH',
+        body: {identityDocument},
+      }),
+      transformResponse: (response: {data: any}) => response.data,
     }),
   }),
 });
@@ -92,4 +241,13 @@ export const {
   useLazyFetchDashboardQuery,
   useFetchUpcomingShiftsQuery,
   useLazyFetchUpcomingShiftsQuery,
+  useGetSeekerDashboardStatsQuery,
+  useGetSeekerRecommendedGigsQuery,
+  useGetSeekerApplicationsQuery,
+  useGetSeekerEarningsQuery,
+  useGetSeekerActiveJobsQuery,
+  useUpdateSeekerWorkExperienceMutation,
+  useUpdateSeekerAvailabilityMutation,
+  useUpdateSeekerWorkLocationMutation,
+  useUpdateSeekerIdentityMutation,
 } = dashboardApiSlice;

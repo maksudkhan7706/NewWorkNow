@@ -1,11 +1,32 @@
 export type Application = {
-  applicantId: string;
+  applicantId?: string;
   applicantName: string;
   applicationId: string;
   applicationStatus: ApplicationStatus;
   appliedAt: string;
-  jobDescription: string;
+  jobDescription?: string;
+  jobId?: string;
+  ratingReviews?: number;
+};
+
+export type ApplicationDetail = {
+  applicationId: string;
+  appId: string;
+  status: string;
+  appliedAt: string;
+  applicantId?: string;
+  applicantName: string;
+  applicantEmail: string;
   jobId: string;
+  jobMongoId?: string;
+  jobTitle: string;
+  jobDescription?: string;
+  workLocation?: string;
+  amount?: number;
+  shiftStartsAt?: string;
+  shiftEndsAt?: string;
+  jobStatus?: string;
+  coverLetter?: string;
 };
 
 export type ApplicationListingResponse = {
@@ -17,17 +38,17 @@ export type ApplicationListingResponse = {
 };
 
 export enum ApplicationStatus {
-  Applied,
-  Shortlisted,
-  Rejected,
-  Hired,
-  Completed,
+  APPLIED = 'applied',
+  SHORTLISTED = 'shortlisted',
+  REJECTED = 'rejected',
+  HIRED = 'hired',
+  COMPLETED = 'completed',
 }
 
 export enum ApplicationStatusColor {
-  Applied = '#FF9800',
-  Shortlisted = '#4CAF50',
-  Rejected = '#F44336',
-  Hired = '#2196F3',
-  Completed = '#9C27B0',
+  APPLIED = '#FF9800',
+  SHORTLISTED = '#4CAF50',
+  REJECTED = '#F44336',
+  HIRED = '#2196F3',
+  COMPLETED = '#9C27B0',
 }

@@ -1,44 +1,29 @@
 // services/job.service.ts
-import {Job, JobListingResponse} from '@/types/job';
+import {
+  Job,
+  JobDetails,
+  JobListingResponse,
+  PostAJobPayload,
+  UpdateAJobPayload,
+  ActiveNonAssignedJobItem,
+  JobStatus,
+} from '@/types/job';
 import apiSlice from './api';
-
-// Define Job Creation Payload type
-export type JobCreatePayload = {
-  jobTitle: string;
-  jobType: string;
-  industry: string;
-  shiftDuration: string;
-  shiftStartsAt: string;
-  shiftEndsAt: string;
-  workLocation: string;
-  description: string;
-  amount: number;
-  positions: number;
-  paymentType: string;
-  preferredShift: string;
-  matchScore: number;
-  enableSmartRecommendations: boolean;
-  autoShortlistCandidates: boolean;
-  experienceLevel: string;
-  education: string;
-  requiredSkills: string[];
-  saveStatus: string;
-};
 
 export const jobApiSlice = apiSlice.injectEndpoints({
   endpoints: builder => ({
     fetchJobs: builder.query<
       {jobs: Job[]; hasMore: boolean},
-      {page: number; limit: number; search?: string}
+      {page: number; limit: number; search?: string; status?: JobStatus}
     >({
-      query: ({page, limit, search}) => {
-        console.log('Fetching jobs with:', {page, limit, search});
+      query: ({page, limit, search, status}) => {
         return {
-          url: '/jobs', // ✅ correct endpoint
+          url: '/jobs',
           params: {
             page,
             limit,
-            ...(search ? {search} : {}), // agar search empty hai to skip karega
+            ...(search ? {searchText: search} : {}),
+            ...(status ? {status} : {}),
           },
         };
       },
@@ -55,7 +40,7 @@ export const jobApiSlice = apiSlice.injectEndpoints({
       },
 
       serializeQueryArgs: ({endpointName, queryArgs}) =>
-        `${endpointName}-${queryArgs.search ?? ''}-${queryArgs.page}`,
+        `${endpointName}-${queryArgs.search ?? ''}-${queryArgs.status ?? ''}-${queryArgs.page}`,
 
       merge: (currentCache, newCache, {arg}) => {
         if (arg.page === 1) {
@@ -68,20 +53,102 @@ export const jobApiSlice = apiSlice.injectEndpoints({
 
       forceRefetch({currentArg, previousArg}) {
         if (!previousArg) return true;
-        return currentArg?.search !== previousArg?.search;
+        return (
+          currentArg?.search !== previousArg?.search ||
+          currentArg?.status !== previousArg?.status
+        );
       },
     }),
 
-    // ✅ Job Creation Mutation
-    createJob: builder.mutation<any, JobCreatePayload>({
+    getJobDetails: builder.query<JobDetails, string>({
+      query: jobId => ({
+        url: `/jobs/${jobId}`,
+      }),
+      transformResponse: (response: {data: JobDetails}) => response.data,
+    }),
+
+    createJob: builder.mutation<JobListingResponse, PostAJobPayload>({
       query: payload => ({
         url: '/jobs',
         method: 'POST',
         body: payload,
       }),
+      transformResponse: (response: {data: JobListingResponse}) => response.data,
+    }),
+
+    updateJob: builder.mutation<Job, UpdateAJobPayload>({
+      query: payload => {
+        const {_id, ...updateData} = payload;
+        return {
+          url: `/jobs/${_id}`,
+          method: 'PATCH',
+          body: updateData,
+        };
+      },
+      transformResponse: (response: {data: Job}) => response.data,
+    }),
+
+    updateJobStatus: builder.mutation<
+      Job,
+      {jobId: string; status: JobStatus}
+    >({
+      query: ({jobId, status}) => ({
+        url: `/jobs/${jobId}/status`,
+        method: 'PUT',
+        body: {status},
+      }),
+      transformResponse: (response: {data: Job}) => response.data,
+    }),
+
+    closeJob: builder.mutation<Job, string>({
+      query: jobId => ({
+        url: `/jobs/${jobId}/status`,
+        method: 'PUT',
+        body: {status: JobStatus.CLOSED},
+      }),
+      transformResponse: (response: {data: Job}) => response.data,
+    }),
+
+    getActiveNonAssignedJobs: builder.query<ActiveNonAssignedJobItem[], void>(
+      {
+        query: () => ({
+          url: '/jobs/active-job-listing',
+        }),
+        transformResponse: (response: {data: ActiveNonAssignedJobItem[]}) =>
+          response.data,
+      },
+    ),
+
+    getJobShifts: builder.query<any, void>({
+      query: () => ({
+        url: '/jobs/shifts',
+      }),
+      transformResponse: (response: {data: any}) => response.data,
+    }),
+
+    getMatchScore: builder.query<
+      {percentage: number; breakdown: any},
+      string
+    >({
+      query: jobId => ({
+        url: `/matching/score/${jobId}`,
+      }),
+      transformResponse: (response: {data: {percentage: number; breakdown: any}}) =>
+        response.data,
     }),
   }),
 });
 
-export const {useFetchJobsQuery, useLazyFetchJobsQuery, useCreateJobMutation} =
-  jobApiSlice;
+export const {
+  useFetchJobsQuery,
+  useLazyFetchJobsQuery,
+  useGetJobDetailsQuery,
+  useCreateJobMutation,
+  useUpdateJobMutation,
+  useUpdateJobStatusMutation,
+  useCloseJobMutation,
+  useGetActiveNonAssignedJobsQuery,
+  useGetJobShiftsQuery,
+  useGetMatchScoreQuery,
+  useLazyGetMatchScoreQuery,
+} = jobApiSlice;

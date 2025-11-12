@@ -1,46 +1,92 @@
 // types/shift.ts
+import {Job} from './job';
 
 export type Shift = {
-  workLocation: any;
   _id: string;
-  jobId: JobDetails;
+  shiftTitle?: string;
+  job_provider?: string;
+  jobId: Job;
   startDate: string;
   endDate: string;
   startTime: string;
   endTime: string;
   status: ShiftStatus;
-  assignees: any[]; // agar assignee ka structure fix hai to define kar sakte ho
-  createdBy: CreatedBy;
+  assignees: ShiftAssignee[] | string[];
+  createdBy?: CreatedBy;
   createdAt: string;
   updatedAt: string;
   shiftId: string;
+  location?: string;
+  notes?: string;
+  breakMinutes?: number;
+  appId?: string;
+  assigneeId?: string;
 };
 
-export type JobDetails = {
+export type ShiftDetails = {
   _id: string;
-  jobTitle: string;
-  jobType: string;
-  industry: string;
-  shiftDuration: string;
-  shiftStartsAt: string;
-  shiftEndsAt: string;
-  workLocation: string;
-  description: string;
-  amount: number;
-  paymentType: string;
-  preferredShift: string;
-  matchScore: number;
-  enableSmartRecommendations: boolean;
-  autoShortlistCandidates: boolean;
-  experienceLevel: string;
-  education: string;
-  positions: number;
-  requiredSkills: string[];
-  postedBy: string;
-  status: string;
+  appId: string;
+  assigneeId: string;
+  jobId: Job;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  status: ShiftStatus;
+  assignees: ShiftAssignee[] | string[];
+  location?: string;
+  notes?: string;
+  breakMinutes?: number;
   createdAt: string;
   updatedAt: string;
+};
+
+export type ShiftAssignee = {
+  _id: string;
+  first_name: string;
+  last_name: string;
+  email?: string;
+};
+
+export type ShiftAssignment = {
+  _id: string;
+  shiftId: string;
+  workerId: {
+    _id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+  };
+  checkInTime?: string;
+  checkOutTime?: string;
+  isLateCheckIn?: boolean;
+  hoursWorked?: number;
+  rating?: number;
+  feedback?: string;
+};
+
+export type CreateShiftPayload = {
+  appId: string;
   jobId: string;
+  assigneeId: string;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  location?: string;
+  notes?: string;
+  breakMinutes?: number;
+};
+
+export type UpdateShiftPayload = {
+  startDate?: string;
+  endDate?: string;
+  startTime?: string;
+  endTime?: string;
+  status?: ShiftStatus;
+  location?: string;
+  notes?: string;
+  breakMinutes?: number;
 };
 
 export type CreatedBy = {
@@ -61,10 +107,40 @@ export type ShiftListingResponse = {
   limit: number;
   page: number;
   total: number;
+  totalPages: number;
+};
+
+export type SeekerShiftItem = {
+  _id: string;
+  shiftId: string;
+  jobId: {
+    _id: string;
+    jobTitle: string;
+    jobWorkLocation: string;
+    jobAmount: number;
+    jobPaymentType: string;
+  };
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  status: string;
+  appliedAt?: string;
+  assignedAt?: string;
+};
+
+export type SeekerShiftsResponse = {
+  shifts: SeekerShiftItem[];
+  total: number;
+  limit: number;
+  page: number;
+  totalPages: number;
 };
  
 export enum ShiftStatus {
-  Open = 'open',
-  Closed = 'closed',
-  Completed = 'completed',
+  SCHEDULED = 'scheduled',
+  IN_PROGRESS = 'in_progress',
+  COMPLETED = 'completed',
+  MISSED = 'missed',
+  CANCELLED = 'cancelled',
 }

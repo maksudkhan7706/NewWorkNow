@@ -15,9 +15,10 @@ const rawBaseQuery = fetchBaseQuery({
     headers.set('Content-Type', 'application/json');
     return headers;
   },
+  timeout: 30000, // 30 seconds timeout
 });
 
-// wrapper that logs the full URL before delegating to fetchBaseQuery
+// wrapper that logs the full URL and handles errors
 const baseQuery = async (args: any, api: any, extraOptions: any) => {
   // args can be a string or an object with a `url` property
   const path = typeof args === 'string' ? args : args?.url ?? '';
@@ -27,10 +28,58 @@ const baseQuery = async (args: any, api: any, extraOptions: any) => {
   const trimmed = path.startsWith('/') ? path : `/${path}`;
   const fullUrl = isAbsolute ? path : `${base}${trimmed}`;
 
-  // log the full URL
-  console.log('[api] request to:', fullUrl);
+  // Extract method and payload
+  const method = (args?.method || 'GET').toUpperCase();
+  const payload = args?.body || args?.params || null;
+  const headers = args?.headers || {};
 
-  return rawBaseQuery(args, api, extraOptions);
+  // Log full API call details
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  console.log(`🌐 API Call: ${method} ${fullUrl}`);
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  console.log('📍 Full Path:', fullUrl);
+  console.log('📦 Payload:', payload);
+  console.log('🔑 Headers:', headers);
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+
+  const result = await rawBaseQuery(args, api, extraOptions);
+
+  // Log response
+  if (result.error) {
+    // Log error response
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log(`❌ API Error: ${method} ${fullUrl}`);
+    if ('status' in result.error) {
+      const status = result.error.status;
+      console.log('📊 Error Status:', status);
+      console.log('📦 Error Data:', result.error.data);
+      
+      if (status === 'FETCH_ERROR') {
+        // Network error
+        console.log('🔴 Network Error: No internet connection');
+        return {
+          ...result,
+          error: {
+            ...result.error,
+            data: {
+              message: 'Network error. Please check your internet connection.',
+            },
+          },
+        };
+      }
+    } else {
+      console.log('📦 Error:', result.error);
+    }
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  } else {
+    // Log successful response
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log(`✅ API Success: ${method} ${fullUrl}`);
+    console.log('📊 Response Data:', result.data);
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  }
+
+  return result;
 };
 
 const apiSlice = createApi({
