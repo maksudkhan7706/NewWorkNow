@@ -8,6 +8,9 @@ import {
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
+import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 import Typography from '@/components/ui/Typography';
@@ -38,6 +41,7 @@ const JobDetails: React.FC = () => {
   const [updateJobStatus, {isLoading: isUpdating}] =
     useUpdateJobStatusMutation();
   const [closeJob, {isLoading: isClosing}] = useCloseJobMutation();
+  const closeJobDialog = useConfirmationDialog();
 
   useEffect(() => {
     navigation.setOptions({
@@ -49,34 +53,31 @@ const JobDetails: React.FC = () => {
   const handleStatusChange = async (newStatus: JobStatus) => {
     try {
       await updateJobStatus({jobId, status: newStatus}).unwrap();
-      Alert.alert('Success', 'Job status updated successfully');
+      showSuccessToast('Job status updated successfully');
       refetch();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to update status');
+      showErrorToast('Failed to update job status', error);
     }
   };
 
   const handleCloseJob = async () => {
-    Alert.alert(
-      'Close Job',
-      'Are you sure you want to close this job?',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Close',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await closeJob(jobId).unwrap();
-              Alert.alert('Success', 'Job closed successfully');
-              refetch();
-            } catch (error: any) {
-              Alert.alert('Error', error?.data?.message || 'Failed to close job');
-            }
-          },
-        },
-      ],
-    );
+    closeJobDialog.showConfirmation({
+      title: 'Close Job',
+      message: 'Are you sure you want to close this job?',
+      confirmText: 'Close',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      icon: 'x-circle',
+      onConfirm: async () => {
+        try {
+          await closeJob(jobId).unwrap();
+          showSuccessToast('Job closed successfully');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to close job', error);
+        }
+      },
+    });
   };
 
   if (isLoading) {
@@ -111,7 +112,8 @@ const JobDetails: React.FC = () => {
   const statusStyle = getStatusBadgeStyle(job.status);
 
   return (
-    <ScrollView 
+    <>
+      <ScrollView 
       style={styles.container} 
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.scrollContent}>
@@ -298,6 +300,19 @@ const JobDetails: React.FC = () => {
         })()}
       </View>
     </ScrollView>
+      <ConfirmationDialog
+        visible={closeJobDialog.visible}
+        onClose={closeJobDialog.hideConfirmation}
+        onConfirm={closeJobDialog.handleConfirm}
+        title={closeJobDialog.options?.title || ''}
+        message={closeJobDialog.options?.message || ''}
+        confirmText={closeJobDialog.options?.confirmText}
+        cancelText={closeJobDialog.options?.cancelText}
+        variant={closeJobDialog.options?.variant}
+        icon={closeJobDialog.options?.icon}
+        loading={closeJobDialog.loading}
+      />
+    </>
   );
 };
 

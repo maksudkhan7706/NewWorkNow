@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 import useOptions from '@/hooks/useOptions';
@@ -197,15 +198,12 @@ const UpdateJob = () => {
       };
 
       await updateJob(payload).unwrap();
-      Alert.alert('Success', 'Job updated successfully');
-      navigation.goBack();
+      showSuccessToast('Job updated successfully');
+      setTimeout(() => {
+        navigation.goBack();
+      }, 1500);
     } catch (error: any) {
-      const msg =
-        error?.data?.message?.[0] ||
-        error?.data?.message ||
-        error?.error ||
-        'Failed to update job. Please try again.';
-      Alert.alert('Error', msg);
+      showErrorToast('Failed to update job', error);
     }
   };
 

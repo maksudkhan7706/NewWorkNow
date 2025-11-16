@@ -11,7 +11,7 @@ import {
   Dimensions,
   ActivityIndicator,
 } from 'react-native';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import {NavigationProp} from '@react-navigation/native';
 import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
 import Typography from '@/components/ui/Typography';
@@ -43,6 +43,25 @@ const ShiftManagement: React.FC = () => {
     limit: 10,
     search: search || undefined,
   });
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Refetch data when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+    }, [refetch]),
+  );
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    dispatch(setPage(1));
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // pagination load more
   const loadMore = () => {
@@ -266,7 +285,7 @@ const ShiftManagement: React.FC = () => {
   const isSmallScreen = screenWidth < 375;
 
   return (
-    <DrawerHeaderWrapper headerTitle="Shift Management">
+    <DrawerHeaderWrapper headerTitle="Shift Management" leftIcon="clock">
       <View style={styles.container}>
         <View style={styles.headerSection}>
           <Typography style={styles.heading}>Shift Listings</Typography>
@@ -327,11 +346,8 @@ const ShiftManagement: React.FC = () => {
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
-              refreshing={isFetching && page === 1}
-              onRefresh={() => {
-                dispatch(setPage(1));
-                refetch();
-              }}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
               colors={['#FCA311']}
               tintColor="#FCA311"
             />

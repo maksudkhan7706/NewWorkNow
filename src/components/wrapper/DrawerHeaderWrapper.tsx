@@ -17,14 +17,20 @@ import {ScrollView} from 'react-native-gesture-handler';
 interface DrawerHeaderWrapperProps {
   children: React.ReactNode;
   headerTitle?: string;
+  leftIcon?: string; // Feather icon name
   showBackButton?: boolean;
+  showProfileIcon?: boolean; // Show/hide profile icon on right side
+  refreshControl?: React.ReactElement;
   onBackPress?: () => void;
 }
 
 export default function DrawerHeaderWrapper({
   children,
   headerTitle = 'Header Title',
+  leftIcon,
   showBackButton = false,
+  showProfileIcon = true,
+  refreshControl,
   onBackPress,
 }: DrawerHeaderWrapperProps) {
   const navigation: any = useNavigation();
@@ -50,30 +56,44 @@ export default function DrawerHeaderWrapper({
               <Feather name="arrow-left" size={22} color="#111827" />
             </TouchableOpacity>
           ) : (
-            <TouchableOpacity
-              onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
-              style={styles.menuButton}
-              activeOpacity={0.7}>
-              <Feather name="menu" size={22} color="#111827" />
-            </TouchableOpacity>
+            <>
+              {leftIcon ? (
+                <TouchableOpacity
+                  onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
+                  style={styles.leftIconContainer}
+                  activeOpacity={0.7}>
+                  <Feather name={leftIcon as any} size={20} color="#FCA311" />
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
+                  style={styles.menuButton}
+                  activeOpacity={0.7}>
+                  <Feather name="menu" size={22} color="#111827" />
+                </TouchableOpacity>
+              )}
+            </>
           )}
           <Typography style={styles.headerTitle}>{headerTitle}</Typography>
         </View>
 
-        <TouchableOpacity
-          onPress={() => navigation.navigate('ProfileScreen')}
-          style={styles.profileButton}
-          activeOpacity={0.7}>
-          <Image
-            source={require('@/assets/images/userAvatar.png')}
-            style={styles.profileImage}
-          />
-        </TouchableOpacity>
+        {showProfileIcon && (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('ProfileScreen')}
+            style={styles.profileButton}
+            activeOpacity={0.7}>
+            <Image
+              source={require('@/assets/images/userAvatar.png')}
+              style={styles.profileImage}
+            />
+          </TouchableOpacity>
+        )}
       </View>
       <ScrollView
         contentContainerStyle={styles.scrollContentContainer}
         showsVerticalScrollIndicator={false}
-        nestedScrollEnabled={true}>
+        nestedScrollEnabled={true}
+        refreshControl={refreshControl}>
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -115,6 +135,14 @@ const styles = StyleSheet.create({
     padding: 8,
     marginRight: 12,
     borderRadius: 8,
+  },
+  leftIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitle: {
     fontSize: 18,

@@ -233,6 +233,15 @@ export const dashboardApiSlice = apiSlice.injectEndpoints({
       }),
       transformResponse: (response: {data: any}) => response.data,
     }),
+
+    updateSeekerEducation: builder.mutation<any, string>({
+      query: education => ({
+        url: '/dashboard/seeker/profile/education',
+        method: 'PATCH',
+        body: {education},
+      }),
+      transformResponse: (response: {data: any}) => response.data,
+    }),
   }),
 });
 
@@ -250,4 +259,5 @@ export const {
   useUpdateSeekerAvailabilityMutation,
   useUpdateSeekerWorkLocationMutation,
   useUpdateSeekerIdentityMutation,
+  useUpdateSeekerEducationMutation,
 } = dashboardApiSlice;

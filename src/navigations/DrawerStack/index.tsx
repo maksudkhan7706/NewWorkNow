@@ -36,7 +36,7 @@ export default function OnboardingDrawer() {
       <Drawer.Screen
         name="Profile"
         component={ProfileScreen}
-        options={{drawerLabel: 'Profile', headerShown: true}}
+        options={{drawerLabel: 'Profile', headerShown: false}}
       />
       <Drawer.Screen
         name="Create New JobSection"

@@ -12,26 +12,33 @@ import {
   Linking,
   Platform,
 } from 'react-native';
-import {useNavigation} from '@react-navigation/native';
+import {showSuccessToast, showErrorToast, showInfoToast} from '@/utils/toast';
+import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import type {NavigationProp} from '@react-navigation/native';
 import {RootStackParamList} from '@/utils/intefaces';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
 // Note: Install react-native-document-picker for file upload: npm install react-native-document-picker
 // import * as DocumentPicker from 'react-native-document-picker';
 import Typography from '@/components/ui/Typography';
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
+import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
 import Feather from 'react-native-vector-icons/Feather';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import SeekerHeaderWrapper from '@/components/wrapper/SeekerHeaderWrapper';
+import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
 import {useDispatch, useSelector} from 'react-redux';
 import {selectUserDetails} from '@/store/slices/user.selector';
-import {UserRoleList, Role} from '@/types/app';
+import {UserRoleList, Role, EducationLevelLabels} from '@/types/app';
 import {userLogout, setUserDetails} from '@/store/slices/user.slice';
 import {
   useUpdateSeekerWorkExperienceMutation,
   useUpdateSeekerAvailabilityMutation,
   useUpdateSeekerWorkLocationMutation,
   useUpdateSeekerIdentityMutation,
+  useUpdateSeekerEducationMutation,
 } from '@/services/dashboard.service';
+import CustomDropdown from '@/components/ui/CustomDropdown';
+import useOptions from '@/hooks/useOptions';
 import {
   useUploadResumeMutation,
   useGetMyResumesQuery,
@@ -53,6 +60,15 @@ export default function ProfileScreen() {
   // Check if we're in tabs navigator (for Seekers)
   const parentState = navigation.getParent()?.getState();
   const isInTabs = isSeeker && parentState?.type === 'tab';
+  
+  // Determine if we should show back button
+  // Show back button if:
+  // 1. We can go back (navigation.canGoBack())
+  // 2. AND we're not directly on the Profile tab (for Seekers)
+  // For Listers, always show back button if we can go back
+  const canGoBack = navigation.canGoBack();
+  const isOnProfileTab = isInTabs && parentState?.routes?.[parentState.index]?.name === 'Profile';
+  const shouldShowBackButton = canGoBack && !isOnProfileTab;
   
   // Get tab bar height - use Platform constant as fallback
   // Hook must be called unconditionally, but we'll use fallback if not in tabs
@@ -76,16 +92,34 @@ export default function ProfileScreen() {
   // Fetch user profile to get latest data
   const {data: profileData, refetch: refetchProfile} = useGetProfileQuery();
 
+  // Refetch profile data when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetchProfile();
+    }, [refetchProfile]),
+  );
+
+  // Confirmation dialogs
+  const deleteAccountDialog = useConfirmationDialog();
+  const logoutDialog = useConfirmationDialog();
+  const deleteResumeDialog = useConfirmationDialog();
+
   // Form states (only for seekers)
   const [workExperience, setWorkExperience] = useState<string>('');
+  const [education, setEducation] = useState<string>('');
   const [skills, setSkills] = useState<string[]>([]);
   const [skillInput, setSkillInput] = useState('');
   const [workLocation, setWorkLocation] = useState('');
   const [identityDocument, setIdentityDocument] = useState('');
 
+  // Get options
+  const {educationOptions} = useOptions();
+
   // Seeker-specific mutations (only used when isSeeker is true)
   const [updateWorkExperience, {isLoading: isUpdatingExperience}] =
     useUpdateSeekerWorkExperienceMutation();
+  const [updateEducation, {isLoading: isUpdatingEducation}] =
+    useUpdateSeekerEducationMutation();
   const [updateAvailability, {isLoading: isUpdatingAvailability}] =
     useUpdateSeekerAvailabilityMutation();
   const [updateWorkLocation, {isLoading: isUpdatingLocation}] =
@@ -105,6 +139,9 @@ export default function ProfileScreen() {
       if (profileData.experience !== undefined) {
         setWorkExperience(profileData.experience.toString());
       }
+      if (profileData.education) {
+        setEducation(profileData.education);
+      }
       if (profileData.skills) {
         setSkills(profileData.skills);
       }
@@ -118,44 +155,34 @@ export default function ProfileScreen() {
   }, [profileData]);
 
   const handleDeleteAccount = () => {
-    Alert.alert(
-      'Delete Account',
-      'Are you sure you want to delete your account? This action cannot be undone.',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Delete',
-          onPress: () => {
-            console.log('Account deleted');
-            // TODO: Implement delete account functionality
-          },
-          style: 'destructive',
-        },
-      ],
-      {cancelable: false},
-    );
+    deleteAccountDialog.showConfirmation({
+      title: 'Delete Account',
+      message: 'Are you sure you want to delete your account? This action cannot be undone.',
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      icon: 'trash-2',
+      onConfirm: async () => {
+        console.log('Account deleted');
+        // TODO: Implement delete account functionality
+        showSuccessToast('Account deleted successfully');
+      },
+    });
   };
 
   const handleLogout = () => {
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Logout',
-          onPress: () => {
-            dispatch(userLogout());
-          },
-        },
-      ],
-    );
+    logoutDialog.showConfirmation({
+      title: 'Logout',
+      message: 'Are you sure you want to logout?',
+      confirmText: 'Logout',
+      cancelText: 'Cancel',
+      variant: 'warning',
+      icon: 'log-out',
+      onConfirm: async () => {
+        dispatch(userLogout());
+        showSuccessToast('Logged out successfully');
+      },
+    });
   };
 
   const handleAddSkill = () => {
@@ -172,69 +199,83 @@ export default function ProfileScreen() {
   const handleUpdateWorkExperience = async () => {
     const experience = parseInt(workExperience, 10);
     if (isNaN(experience) || experience < 0) {
-      Alert.alert('Error', 'Please enter a valid number of years');
+      showErrorToast('Validation Error', 'Please enter a valid number of years');
       return;
     }
 
     try {
       await updateWorkExperience(experience).unwrap();
-      Alert.alert('Success', 'Work experience updated successfully');
+      showSuccessToast('Work experience updated successfully');
       refetchProfile();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to update work experience');
+      showErrorToast('Failed to update work experience', error);
+    }
+  };
+
+  const handleUpdateEducation = async () => {
+    if (!education || education.trim() === '') {
+      showErrorToast('Validation Error', 'Please select an education level');
+      return;
+    }
+
+    try {
+      await updateEducation(education).unwrap();
+      showSuccessToast('Education updated successfully');
+      refetchProfile();
+    } catch (error: any) {
+      showErrorToast('Failed to update education', error);
     }
   };
 
   const handleUpdateAvailability = async () => {
     if (skills.length === 0) {
-      Alert.alert('Error', 'Please add at least one skill');
+      showErrorToast('Validation Error', 'Please add at least one skill');
       return;
     }
 
     try {
       await updateAvailability(skills).unwrap();
-      Alert.alert('Success', 'Skills updated successfully');
+      showSuccessToast('Skills updated successfully');
       refetchProfile();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to update skills');
+      showErrorToast('Failed to update skills', error);
     }
   };
 
   const handleUpdateWorkLocation = async () => {
     if (!workLocation.trim()) {
-      Alert.alert('Error', 'Please enter a work location');
+      showErrorToast('Validation Error', 'Please enter a work location');
       return;
     }
 
     try {
       await updateWorkLocation(workLocation.trim()).unwrap();
-      Alert.alert('Success', 'Work location updated successfully');
+      showSuccessToast('Work location updated successfully');
       refetchProfile();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to update work location');
+      showErrorToast('Failed to update work location', error);
     }
   };
 
   const handleUpdateIdentity = async () => {
     if (!identityDocument.trim()) {
-      Alert.alert('Error', 'Please enter an identity document URL or identifier');
+      showErrorToast('Validation Error', 'Please enter an identity document URL or identifier');
       return;
     }
 
     try {
       await updateIdentity(identityDocument.trim()).unwrap();
-      Alert.alert('Success', 'Identity document updated successfully');
+      showSuccessToast('Identity document updated successfully');
       refetchProfile();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to update identity document');
+      showErrorToast('Failed to update identity document', error);
     }
   };
 
   const handleResumeUpload = async () => {
-    Alert.alert(
+    showInfoToast(
       'File Upload',
-      'Please install react-native-document-picker to enable file upload functionality.\n\nRun: npm install react-native-document-picker',
-      [{text: 'OK'}],
+      'Please install react-native-document-picker to enable file upload functionality. Run: npm install react-native-document-picker',
     );
     // TODO: Uncomment after installing react-native-document-picker
     /*
@@ -269,26 +310,23 @@ export default function ProfileScreen() {
   };
 
   const handleDeleteResume = (resumeId: string) => {
-    Alert.alert(
-      'Delete Resume',
-      'Are you sure you want to delete this resume?',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteResume(resumeId).unwrap();
-              Alert.alert('Success', 'Resume deleted successfully');
-              refetchResumes();
-            } catch (error: any) {
-              Alert.alert('Error', error?.data?.message || 'Failed to delete resume');
-            }
-          },
-        },
-      ],
-    );
+    deleteResumeDialog.showConfirmation({
+      title: 'Delete Resume',
+      message: 'Are you sure you want to delete this resume?',
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      icon: 'trash-2',
+      onConfirm: async () => {
+        try {
+          await deleteResume(resumeId).unwrap();
+          showSuccessToast('Resume deleted successfully');
+          refetchResumes();
+        } catch (error: any) {
+          showErrorToast('Failed to delete resume', error);
+        }
+      },
+    });
   };
 
 
@@ -346,104 +384,23 @@ export default function ProfileScreen() {
               <Typography style={styles.infoValue}>{userDetails.phone_number}</Typography>
             </View>
           )}
-        </View>
-      </View>
-
-      {/* Work Experience */}
-      <View style={styles.sectionCard}>
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionIconContainer}>
-            <Feather name="briefcase" size={20} color="#FCA311" />
-          </View>
-          <Typography style={styles.sectionTitle}>Work Experience</Typography>
-        </View>
-        <View style={styles.sectionContent}>
-          <View style={styles.inputGroup}>
-            <Typography style={styles.inputLabel}>Years of Experience</Typography>
-            <TextInput
-              style={styles.input}
-              value={workExperience}
-              onChangeText={setWorkExperience}
-              placeholder="Enter years of experience"
-              keyboardType="numeric"
-              placeholderTextColor="#9CA3AF"
-            />
-            <TouchableOpacity
-              style={styles.updateButton}
-              onPress={handleUpdateWorkExperience}
-              disabled={isUpdatingExperience}
-              activeOpacity={0.8}>
-              {isUpdatingExperience ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <>
-                  <Feather name="save" size={16} color="#fff" />
-                  <Typography style={styles.updateButtonText}>Update</Typography>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-
-      {/* Availability / Skills */}
-      <View style={styles.sectionCard}>
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionIconContainer}>
-            <Feather name="award" size={20} color="#FCA311" />
-          </View>
-          <Typography style={styles.sectionTitle}>Skills & Availability</Typography>
-        </View>
-        <View style={styles.sectionContent}>
-          <View style={styles.inputGroup}>
-            <Typography style={styles.inputLabel}>Add Skills</Typography>
-            <View style={styles.skillInputRow}>
-              <TextInput
-                style={[styles.input, styles.skillInput]}
-                value={skillInput}
-                onChangeText={setSkillInput}
-                placeholder="Enter a skill"
-                placeholderTextColor="#9CA3AF"
-                onSubmitEditing={handleAddSkill}
-              />
-              <TouchableOpacity
-                style={styles.addSkillButton}
-                onPress={handleAddSkill}
-                activeOpacity={0.8}>
-                <Feather name="plus" size={18} color="#fff" />
-              </TouchableOpacity>
+          {workExperience && (
+            <View style={styles.infoRow}>
+              <Typography style={styles.infoLabel}>Work Experience:</Typography>
+              <Typography style={styles.infoValue}>{workExperience} years</Typography>
             </View>
-            {skills.length > 0 && (
-              <View style={styles.skillsContainer}>
-                {skills.map((skill, index) => (
-                  <TouchableOpacity
-                    key={index}
-                    style={styles.skillTag}
-                    onPress={() => handleRemoveSkill(skill)}
-                    activeOpacity={0.7}>
-                    <Typography style={styles.skillText}>{skill}</Typography>
-                    <Feather name="x" size={14} color="#fff" style={styles.skillRemoveIcon} />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-            <TouchableOpacity
-              style={styles.updateButton}
-              onPress={handleUpdateAvailability}
-              disabled={isUpdatingAvailability}
-              activeOpacity={0.8}>
-              {isUpdatingAvailability ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <>
-                  <Feather name="save" size={16} color="#fff" />
-                  <Typography style={styles.updateButtonText}>Update Skills</Typography>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+          )}
+          {education && (
+            <View style={styles.infoRow}>
+              <Typography style={styles.infoLabel}>Education:</Typography>
+              <Typography style={styles.infoValue}>
+                {EducationLevelLabels[education as keyof typeof EducationLevelLabels] || education}
+              </Typography>
+            </View>
+          )}
         </View>
       </View>
+
 
       {/* Work Location */}
       <View style={styles.sectionCard}>
@@ -727,6 +684,42 @@ export default function ProfileScreen() {
               disabled={isUpdatingExperience}
               activeOpacity={0.8}>
               {isUpdatingExperience ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <>
+                  <Feather name="save" size={16} color="#fff" />
+                  <Typography style={styles.updateButtonText}>Update</Typography>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+
+      {/* Education */}
+      <View style={styles.sectionCard}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionIconContainer}>
+            <Feather name="book" size={20} color="#FCA311" />
+          </View>
+          <Typography style={styles.sectionTitle}>Education</Typography>
+        </View>
+        <View style={styles.sectionContent}>
+          <View style={styles.inputGroup}>
+            <Typography style={styles.inputLabel}>Education Level</Typography>
+            <CustomDropdown
+              placeholder="Select Education Level"
+              items={educationOptions}
+              value={education}
+              onValueChange={setEducation}
+              style={styles.dropdown}
+            />
+            <TouchableOpacity
+              style={styles.updateButton}
+              onPress={handleUpdateEducation}
+              disabled={isUpdatingEducation}
+              activeOpacity={0.8}>
+              {isUpdatingEducation ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
                 <>
@@ -1085,34 +1078,111 @@ export default function ProfileScreen() {
     </>
   );
 
-  // If in tabs, use SeekerHeaderWrapper, otherwise use ScrollView directly
-  if (isInTabs) {
+  // If seeker, always use SeekerHeaderWrapper for consistent header
+  if (isSeeker) {
     return (
-      <SeekerHeaderWrapper
-        headerTitle="Your Profile"
-        leftIconSource={require('@/assets/images/userProfile.png')}
-        showNotification={true}>
+      <>
+        <SeekerHeaderWrapper
+          headerTitle="Your Profile"
+          leftIcon={shouldShowBackButton ? undefined : "user"}
+          showBackButton={shouldShowBackButton}
+          showNotification={true}
+          showProfileIcon={false}>
+          <ScrollView
+            style={styles.container}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[styles.scrollContent, {paddingBottom: tabBarHeight + 32}]}>
+            <View style={styles.content}>
+              {renderProfileContent()}
+            </View>
+          </ScrollView>
+        </SeekerHeaderWrapper>
+
+        {/* Confirmation Dialogs */}
+        <ConfirmationDialog
+          visible={deleteAccountDialog.visible}
+          onClose={deleteAccountDialog.hideConfirmation}
+          onConfirm={deleteAccountDialog.handleConfirm}
+          title={deleteAccountDialog.options?.title || ''}
+          message={deleteAccountDialog.options?.message || ''}
+          confirmText={deleteAccountDialog.options?.confirmText}
+          cancelText={deleteAccountDialog.options?.cancelText}
+          variant={deleteAccountDialog.options?.variant}
+          icon={deleteAccountDialog.options?.icon}
+          loading={deleteAccountDialog.loading}
+        />
+        <ConfirmationDialog
+          visible={logoutDialog.visible}
+          onClose={logoutDialog.hideConfirmation}
+          onConfirm={logoutDialog.handleConfirm}
+          title={logoutDialog.options?.title || ''}
+          message={logoutDialog.options?.message || ''}
+          confirmText={logoutDialog.options?.confirmText}
+          cancelText={logoutDialog.options?.cancelText}
+          variant={logoutDialog.options?.variant}
+          icon={logoutDialog.options?.icon}
+          loading={logoutDialog.loading}
+        />
+      </>
+    );
+  }
+
+  // For Lister, use DrawerHeaderWrapper
+  return (
+    <>
+      <DrawerHeaderWrapper 
+        headerTitle="Profile" 
+        leftIcon={shouldShowBackButton ? undefined : "user"} 
+        showBackButton={shouldShowBackButton}
+        showProfileIcon={false}>
         <ScrollView
           style={styles.container}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.scrollContent, {paddingBottom: tabBarHeight + 32}]}>
+          contentContainerStyle={[styles.scrollContent, {paddingBottom: 32}]}>
           <View style={styles.content}>
             {renderProfileContent()}
           </View>
         </ScrollView>
-      </SeekerHeaderWrapper>
-    );
-  }
+      </DrawerHeaderWrapper>
 
-  return (
-    <ScrollView
-      style={styles.container}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={[styles.scrollContent, {paddingBottom: tabBarHeight + 32}]}>
-      <View style={styles.content}>
-        {renderProfileContent()}
-      </View>
-    </ScrollView>
+      {/* Confirmation Dialogs */}
+      <ConfirmationDialog
+        visible={deleteAccountDialog.visible}
+        onClose={deleteAccountDialog.hideConfirmation}
+        onConfirm={deleteAccountDialog.handleConfirm}
+        title={deleteAccountDialog.options?.title || ''}
+        message={deleteAccountDialog.options?.message || ''}
+        confirmText={deleteAccountDialog.options?.confirmText}
+        cancelText={deleteAccountDialog.options?.cancelText}
+        variant={deleteAccountDialog.options?.variant}
+        icon={deleteAccountDialog.options?.icon}
+        loading={deleteAccountDialog.loading}
+      />
+      <ConfirmationDialog
+        visible={logoutDialog.visible}
+        onClose={logoutDialog.hideConfirmation}
+        onConfirm={logoutDialog.handleConfirm}
+        title={logoutDialog.options?.title || ''}
+        message={logoutDialog.options?.message || ''}
+        confirmText={logoutDialog.options?.confirmText}
+        cancelText={logoutDialog.options?.cancelText}
+        variant={logoutDialog.options?.variant}
+        icon={logoutDialog.options?.icon}
+        loading={logoutDialog.loading}
+      />
+      <ConfirmationDialog
+        visible={deleteResumeDialog.visible}
+        onClose={deleteResumeDialog.hideConfirmation}
+        onConfirm={deleteResumeDialog.handleConfirm}
+        title={deleteResumeDialog.options?.title || ''}
+        message={deleteResumeDialog.options?.message || ''}
+        confirmText={deleteResumeDialog.options?.confirmText}
+        cancelText={deleteResumeDialog.options?.cancelText}
+        variant={deleteResumeDialog.options?.variant}
+        icon={deleteResumeDialog.options?.icon}
+        loading={deleteResumeDialog.loading}
+      />
+    </>
   );
 }
 
@@ -1590,5 +1660,8 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     width: 35,
     textAlign: 'right',
+  },
+  dropdown: {
+    marginBottom: 12,
   },
 });

@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Typography from '@/components/ui/Typography';
@@ -84,7 +85,7 @@ const ReviewRating: React.FC = () => {
 
   const handleSubmit = async () => {
     if (selectedRating === 0) {
-      Alert.alert('Rating Required', 'Please select a rating before submitting.');
+      showErrorToast('Validation Error', 'Please select a rating before submitting.');
       return;
     }
 
@@ -105,17 +106,12 @@ const ReviewRating: React.FC = () => {
         privateNote: privateNote || undefined,
       }).unwrap();
 
-      Alert.alert('Success', 'Your review has been submitted successfully!', [
-        {
-          text: 'OK',
-          onPress: () => navigation.goBack(),
-        },
-      ]);
+      showSuccessToast('Your review has been submitted successfully!');
+      setTimeout(() => {
+        navigation.goBack();
+      }, 1500);
     } catch (error: any) {
-      Alert.alert(
-        'Error',
-        error?.data?.message || 'Failed to submit review. Please try again.',
-      );
+      showErrorToast('Failed to submit review', error);
     }
   };
 

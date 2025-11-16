@@ -18,14 +18,16 @@ import {useGetUnreadCountQuery} from '@/services/notification.service';
 interface SeekerHeaderWrapperProps {
   children: React.ReactNode;
   headerTitle?: string;
-  // Left icon
-  leftIconSource?: any;
+  // Left icon - can be Feather icon name or image source
+  leftIcon?: string; // Feather icon name
+  leftIconSource?: any; // Image source (deprecated, use leftIcon instead)
   onLeftIconPress?: () => void;
   // Back button
   showBackButton?: boolean;
   onBackPress?: () => void;
   // Right side
   showNotification?: boolean;
+  showProfileIcon?: boolean; // Show/hide profile icon on right side
   rightIconSource?: any;
   onRightIconPress?: () => void;
 }
@@ -34,6 +36,7 @@ export default function SeekerHeaderWrapper({
   children,
   headerTitle = 'Header Title',
   // left
+  leftIcon,
   leftIconSource,
   onLeftIconPress,
   // back
@@ -41,6 +44,7 @@ export default function SeekerHeaderWrapper({
   onBackPress,
   // right
   showNotification = true,
+  showProfileIcon = true,
   rightIconSource = require('@/assets/images/userAvatar.png'),
   onRightIconPress,
 }: SeekerHeaderWrapperProps) {
@@ -93,11 +97,23 @@ export default function SeekerHeaderWrapper({
               <Feather name="arrow-left" size={20} color="#111827" />
             </TouchableOpacity>
           ) : (
-            leftIconSource && (
-              <View style={styles.leftIconContainer}>
-                <Image source={leftIconSource} style={styles.leftIconImage} />
-              </View>
-            )
+            <>
+              {leftIcon ? (
+                <TouchableOpacity
+                  onPress={onLeftIconPress || (() => {})}
+                  style={styles.leftIconContainer}
+                  activeOpacity={0.7}>
+                  <Feather name={leftIcon as any} size={20} color="#FCA311" />
+                </TouchableOpacity>
+              ) : leftIconSource ? (
+                <TouchableOpacity
+                  onPress={onLeftIconPress || (() => {})}
+                  style={styles.leftIconContainer}
+                  activeOpacity={0.7}>
+                  <Image source={leftIconSource} style={styles.leftIconImage} />
+                </TouchableOpacity>
+              ) : null}
+            </>
           )}
           <Typography style={styles.headerTitle}>{headerTitle}</Typography>
         </View>
@@ -121,12 +137,14 @@ export default function SeekerHeaderWrapper({
               </View>
             </TouchableOpacity>
           )}
-          <TouchableOpacity
-            onPress={handleProfilePress}
-            activeOpacity={0.7}
-            style={styles.profileButton}>
-            <Image source={rightIconSource} style={styles.rightIconImage} />
-          </TouchableOpacity>
+          {showProfileIcon && (
+            <TouchableOpacity
+              onPress={handleProfilePress}
+              activeOpacity={0.7}
+              style={styles.profileButton}>
+              <Image source={rightIconSource} style={styles.rightIconImage} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 

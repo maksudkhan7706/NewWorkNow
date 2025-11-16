@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
 import {useNavigation} from '@react-navigation/native';
 import {Controller, useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
@@ -108,17 +109,12 @@ const UpdateProfile: React.FC = () => {
         }),
       );
 
-      Alert.alert('Success', 'Profile updated successfully', [
-        {
-          text: 'OK',
-          onPress: () => navigation.goBack(),
-        },
-      ]);
+      showSuccessToast('Profile updated successfully');
+      setTimeout(() => {
+        navigation.goBack();
+      }, 1500);
     } catch (error: any) {
-      Alert.alert(
-        'Error',
-        error?.data?.message || 'Failed to update profile. Please try again.',
-      );
+      showErrorToast('Failed to update profile', error);
     }
   };
 

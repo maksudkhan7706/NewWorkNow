@@ -18,7 +18,7 @@ export default function SeekerNavigator() {
       <Stack.Screen
         name="ProfileScreen"
         component={ProfileScreen}
-        options={{headerShown: true, title: 'Profile'}}
+        options={{headerShown: false}}
       />
       <Stack.Screen
         name="UpdateProfile"

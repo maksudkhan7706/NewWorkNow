@@ -8,6 +8,9 @@ import {
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
+import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 import Typography from '@/components/ui/Typography';
@@ -40,6 +43,8 @@ const ApplicationDetails: React.FC = () => {
   const [rejectApplication, {isLoading: isRejecting}] =
     useRejectApplicationMutation();
   const [hireApplication, {isLoading: isHiring}] = useHireApplicationMutation();
+  const rejectDialog = useConfirmationDialog();
+  const hireDialog = useConfirmationDialog();
 
   useEffect(() => {
     navigation.setOptions({
@@ -51,56 +56,51 @@ const ApplicationDetails: React.FC = () => {
   const handleApprove = async () => {
     try {
       await approveApplication(applicationId).unwrap();
-      Alert.alert('Success', 'Application approved successfully');
+      showSuccessToast('Application approved successfully');
       refetch();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to approve application');
+      showErrorToast('Failed to approve application', error);
     }
   };
 
   const handleReject = () => {
-    Alert.alert(
-      'Reject Application',
-      'Are you sure you want to reject this application?',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Reject',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await rejectApplication(applicationId).unwrap();
-              Alert.alert('Success', 'Application rejected');
-              refetch();
-            } catch (error: any) {
-              Alert.alert('Error', error?.data?.message || 'Failed to reject application');
-            }
-          },
-        },
-      ],
-    );
+    rejectDialog.showConfirmation({
+      title: 'Reject Application',
+      message: 'Are you sure you want to reject this application?',
+      confirmText: 'Reject',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      icon: 'x-circle',
+      onConfirm: async () => {
+        try {
+          await rejectApplication(applicationId).unwrap();
+          showSuccessToast('Application rejected');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to reject application', error);
+        }
+      },
+    });
   };
 
   const handleHire = () => {
-    Alert.alert(
-      'Hire Applicant',
-      'Are you sure you want to hire this applicant?',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Hire',
-          onPress: async () => {
-            try {
-              await hireApplication(applicationId).unwrap();
-              Alert.alert('Success', 'Applicant hired successfully');
-              refetch();
-            } catch (error: any) {
-              Alert.alert('Error', error?.data?.message || 'Failed to hire applicant');
-            }
-          },
-        },
-      ],
-    );
+    hireDialog.showConfirmation({
+      title: 'Hire Applicant',
+      message: 'Are you sure you want to hire this applicant?',
+      confirmText: 'Hire',
+      cancelText: 'Cancel',
+      variant: 'info',
+      icon: 'user-check',
+      onConfirm: async () => {
+        try {
+          await hireApplication(applicationId).unwrap();
+          showSuccessToast('Applicant hired successfully');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to hire applicant', error);
+        }
+      },
+    });
   };
 
   if (isLoading) {
@@ -137,7 +137,8 @@ const ApplicationDetails: React.FC = () => {
   const statusStyle = getStatusBadgeStyle(application.status);
 
   return (
-    <ScrollView 
+    <>
+      <ScrollView 
       style={styles.container} 
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.scrollContent}>
@@ -295,6 +296,31 @@ const ApplicationDetails: React.FC = () => {
           )}
       </View>
     </ScrollView>
+      <ConfirmationDialog
+        visible={rejectDialog.visible}
+        onClose={rejectDialog.hideConfirmation}
+        onConfirm={rejectDialog.handleConfirm}
+        title={rejectDialog.options?.title || ''}
+        message={rejectDialog.options?.message || ''}
+        confirmText={rejectDialog.options?.confirmText}
+        cancelText={rejectDialog.options?.cancelText}
+        variant={rejectDialog.options?.variant}
+        icon={rejectDialog.options?.icon}
+        loading={rejectDialog.loading}
+      />
+      <ConfirmationDialog
+        visible={hireDialog.visible}
+        onClose={hireDialog.hideConfirmation}
+        onConfirm={hireDialog.handleConfirm}
+        title={hireDialog.options?.title || ''}
+        message={hireDialog.options?.message || ''}
+        confirmText={hireDialog.options?.confirmText}
+        cancelText={hireDialog.options?.cancelText}
+        variant={hireDialog.options?.variant}
+        icon={hireDialog.options?.icon}
+        loading={hireDialog.loading}
+      />
+    </>
   );
 };
 

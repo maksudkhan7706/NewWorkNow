@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import Typography from '@/components/ui/Typography';
 import Feather from 'react-native-vector-icons/Feather';
 import SeekerHeaderWrapper from '@/components/wrapper/SeekerHeaderWrapper';
@@ -52,11 +52,25 @@ const DashboardScreen = () => {
     limit: 5,
   });
 
-  const handleRefresh = () => {
-    refetchStats();
-    refetchGigs();
-    refetchShifts();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([refetchStats(), refetchGigs(), refetchShifts()]);
+    } finally {
+      setRefreshing(false);
+    }
   };
+
+  // Refetch data when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetchStats();
+      refetchGigs();
+      refetchShifts();
+    }, [refetchStats, refetchGigs, refetchShifts]),
+  );
 
   const isLoading = isLoadingStats || isLoadingGigs || isLoadingShifts;
 
@@ -172,14 +186,14 @@ const DashboardScreen = () => {
   );
 
   return (
-    <SeekerHeaderWrapper
+      <SeekerHeaderWrapper
       headerTitle="Dashboard"
-      leftIconSource={require('@/assets/images/dashboard.png')}>
+      leftIcon="grid">
       <ScrollView
         style={styles.container}
         refreshControl={
           <RefreshControl
-            refreshing={isLoading}
+            refreshing={refreshing}
             onRefresh={handleRefresh}
             colors={['#FCA311']}
             tintColor="#FCA311"

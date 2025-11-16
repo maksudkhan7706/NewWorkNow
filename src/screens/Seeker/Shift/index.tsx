@@ -47,7 +47,7 @@ const SeekerShift = () => {
   return (
     <SeekerHeaderWrapper
       headerTitle="Shift Management"
-      leftIconSource={require('@/assets/images/shiftManagement.png')}
+      leftIcon="clock"
     >
       <View style={styles.container}>
         {/* Tabs */}

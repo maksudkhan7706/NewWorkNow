@@ -24,6 +24,7 @@ import {RootStackParamList} from '@/utils/intefaces';
 import {useForgotPasswordMutation} from '@/services/user.Service';
 import CustomTextInput from '@/components/ui/CustomTextInput';
 import {Role} from '@/types/app';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
 
 const {width, height} = Dimensions.get('window');
 
@@ -56,16 +57,17 @@ const ForgotPasswordScreen = () => {
       const response = await verifyForgotMutation(payload).unwrap();
       console.log('Forgot Password Response:', response);
       if (response.success) {
-        Alert.alert('Verification Email Sent');
-        navigation.navigate('LoginScreen', {role: role});
+        showSuccessToast('Verification Email Sent', 'Please check your email for password reset instructions.');
+        setTimeout(() => {
+          navigation.navigate('LoginScreen', {role: role});
+        }, 2000);
       }
     } catch (err: any) {
       console.error('Error during Forgot Password:', err);
       if (err.status === 404) {
-        Alert.alert(
-          'Verification Failed',
-          'Email not found. Please check your email and try again.',
-        );
+        showErrorToast('Verification Failed', 'Email not found. Please check your email and try again.');
+      } else {
+        showErrorToast('Failed to send verification email', err);
       }
     }
   };

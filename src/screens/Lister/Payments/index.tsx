@@ -243,7 +243,7 @@ const PaymentsScreen = () => {
   };
 
   return (
-    <DrawerHeaderWrapper headerTitle="Payments" showBackButton={true}>
+    <DrawerHeaderWrapper headerTitle="Payments" leftIcon="credit-card" showBackButton={true}>
       <View style={styles.container}>
         {/* Summary Cards */}
         <View style={styles.summaryContainer}>

@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Dimensions,
 } from 'react-native';
+import {showSuccessToast, showErrorToast, showInfoToast} from '@/utils/toast';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {Controller, useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
@@ -142,24 +143,22 @@ const UpdateShift: React.FC = () => {
       }
 
       if (Object.keys(payload).length === 0) {
-        Alert.alert('Warning', 'No changes to update');
+        showInfoToast('No Changes', 'No changes to update');
         return;
       }
 
       if (!shiftId) {
-        Alert.alert('Error', 'Shift ID is missing');
+        showErrorToast('Validation Error', 'Shift ID is missing');
         return;
       }
 
       await updateShift({shiftId, payload}).unwrap();
-      Alert.alert('Success', 'Shift updated successfully', [
-        {
-          text: 'OK',
-          onPress: () => navigation.goBack(),
-        },
-      ]);
+      showSuccessToast('Shift updated successfully');
+      setTimeout(() => {
+        navigation.goBack();
+      }, 1500);
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to update shift');
+      showErrorToast('Failed to update shift', error);
     }
   };
 
@@ -173,7 +172,7 @@ const UpdateShift: React.FC = () => {
 
   if (isLoadingShift) {
     return (
-      <DrawerHeaderWrapper headerTitle="Update Shift">
+      <DrawerHeaderWrapper headerTitle="Update Shift" leftIcon="edit-2" showBackButton={true}>
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color="#FCA311" />
         </View>
@@ -183,7 +182,7 @@ const UpdateShift: React.FC = () => {
 
   if (!shift) {
     return (
-      <DrawerHeaderWrapper headerTitle="Update Shift">
+      <DrawerHeaderWrapper headerTitle="Update Shift" leftIcon="edit-2" showBackButton={true}>
         <View style={styles.centerContainer}>
           <Typography style={styles.errorText}>Shift not found</Typography>
           <TouchableOpacity
@@ -198,7 +197,7 @@ const UpdateShift: React.FC = () => {
   }
 
   return (
-    <DrawerHeaderWrapper headerTitle="Update Shift" showBackButton={true}>
+    <DrawerHeaderWrapper headerTitle="Update Shift" leftIcon="edit-2" showBackButton={true}>
       <ScrollView 
         style={styles.container} 
         showsVerticalScrollIndicator={false}

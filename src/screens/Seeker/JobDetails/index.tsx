@@ -8,6 +8,9 @@ import {
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
+import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 import Typography from '@/components/ui/Typography';
@@ -33,6 +36,7 @@ const SeekerJobDetails: React.FC = () => {
   });
   const [getMatchScore, {data: matchScoreData}] = useLazyGetMatchScoreQuery();
   const [applyForJob, {isLoading: isApplying}] = useApplyForJobMutation();
+  const applyDialog = useConfirmationDialog();
   const [matchScore, setMatchScore] = useState<number | null>(null);
 
   useEffect(() => {
@@ -48,33 +52,28 @@ const SeekerJobDetails: React.FC = () => {
   }, [matchScoreData]);
 
   const handleApply = async () => {
-    Alert.alert(
-      'Apply for Job',
-      'Are you sure you want to apply for this job?',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Apply',
-          onPress: async () => {
-            try {
-              await applyForJob(jobId).unwrap();
-              Alert.alert('Success', 'Application submitted successfully!');
-              refetch();
-            } catch (error: any) {
-              Alert.alert(
-                'Error',
-                error?.data?.message || 'Failed to apply for job',
-              );
-            }
-          },
-        },
-      ],
-    );
+    applyDialog.showConfirmation({
+      title: 'Apply for Job',
+      message: 'Are you sure you want to apply for this job?',
+      confirmText: 'Apply',
+      cancelText: 'Cancel',
+      variant: 'info',
+      icon: 'send',
+      onConfirm: async () => {
+        try {
+          await applyForJob(jobId).unwrap();
+          showSuccessToast('Application submitted successfully!');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to apply for job', error);
+        }
+      },
+    });
   };
 
   if (isLoading) {
     return (
-      <SeekerHeaderWrapper headerTitle="Job Details">
+      <SeekerHeaderWrapper headerTitle="Job Details" leftIcon="briefcase" showBackButton={true}>
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color="#FCA311" />
         </View>
@@ -84,7 +83,7 @@ const SeekerJobDetails: React.FC = () => {
 
   if (!job) {
     return (
-      <SeekerHeaderWrapper headerTitle="Job Details">
+      <SeekerHeaderWrapper headerTitle="Job Details" leftIcon="briefcase" showBackButton={true}>
         <View style={styles.centerContainer}>
           <Typography>Job not found</Typography>
         </View>
@@ -99,7 +98,8 @@ const SeekerJobDetails: React.FC = () => {
     : undefined;
 
   return (
-    <SeekerHeaderWrapper headerTitle="Job Details">
+    <>
+      <SeekerHeaderWrapper headerTitle="Job Details">
       <ScrollView 
         style={styles.container} 
         showsVerticalScrollIndicator={false}
@@ -296,6 +296,19 @@ const SeekerJobDetails: React.FC = () => {
         </View>
       </ScrollView>
     </SeekerHeaderWrapper>
+      <ConfirmationDialog
+        visible={applyDialog.visible}
+        onClose={applyDialog.hideConfirmation}
+        onConfirm={applyDialog.handleConfirm}
+        title={applyDialog.options?.title || ''}
+        message={applyDialog.options?.message || ''}
+        confirmText={applyDialog.options?.confirmText}
+        cancelText={applyDialog.options?.cancelText}
+        variant={applyDialog.options?.variant}
+        icon={applyDialog.options?.icon}
+        loading={applyDialog.loading}
+      />
+    </>
   );
 };
 

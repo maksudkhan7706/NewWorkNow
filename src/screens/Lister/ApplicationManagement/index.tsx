@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
 import Feather from 'react-native-vector-icons/Feather';
-import {NavigationProp, useNavigation} from '@react-navigation/native';
+import {NavigationProp, useNavigation, useFocusEffect} from '@react-navigation/native';
 
 import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
 import Typography from '@/components/ui/Typography';
@@ -48,6 +48,24 @@ const ApplicationManagement: React.FC = () => {
   });
 
   const [triggerFetch] = useLazyFetchApplicationsQuery();
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Refetch data when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+    }, [refetch]),
+  );
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    dispatch(setPage(1));
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     dispatch(setPage(1));
@@ -157,7 +175,7 @@ const ApplicationManagement: React.FC = () => {
   const isSmallScreen = screenWidth < 375;
 
   return (
-    <DrawerHeaderWrapper headerTitle="Application Management">
+    <DrawerHeaderWrapper headerTitle="Application Management" leftIcon="file-text">
       <View style={styles.container}>
         <View style={styles.headerSection}>
           <Typography style={styles.heading}>Application Listings</Typography>
@@ -223,11 +241,8 @@ const ApplicationManagement: React.FC = () => {
           ]}
           refreshControl={
             <RefreshControl
-              refreshing={isFetching && page === 1}
-              onRefresh={() => {
-                dispatch(setPage(1));
-                refetch();
-              }}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
               colors={['#FCA311']}
               tintColor="#FCA311"
             />

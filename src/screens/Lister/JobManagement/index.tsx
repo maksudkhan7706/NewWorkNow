@@ -34,13 +34,15 @@ import {formatDate} from '@/utils/functions';
 import {
   DrawerActions,
   NavigationProp,
-  useIsFocused,
+  useFocusEffect,
   useNavigation,
 } from '@react-navigation/native';
 import {RootStackParamList} from '@/utils/intefaces';
+import {showSuccessToast, showErrorToast, showInfoToast} from '@/utils/toast';
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
+import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
 
 const JobManagement: React.FC = () => {
-  const isFocused = useIsFocused();
   const tabBarHeight = useBottomTabBarHeight();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const [search, setSearch] = useState('');
@@ -49,6 +51,7 @@ const JobManagement: React.FC = () => {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [selectedJobStatus, setSelectedJobStatus] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState<{x: number; y: number} | null>(null);
+  const closeJobDialog = useConfirmationDialog();
   const menuButtonRefs = useRef<{[key: string]: View | null}>({});
   const dispatch = useDispatch();
   const [triggerFetch] = useLazyFetchJobsQuery();
@@ -57,6 +60,25 @@ const JobManagement: React.FC = () => {
     {skip: false},
   );
   const [closeJob, {isLoading: isClosing}] = useCloseJobMutation();
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Refetch data when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+    }, [refetch]),
+  );
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    dispatch(setPage(1));
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const loadMore = () => {
     if (!isFetching && data?.hasMore) {
@@ -94,29 +116,23 @@ const JobManagement: React.FC = () => {
   };
 
   const handleCloseJob = async (jobId: string) => {
-    Alert.alert(
-      'Close Job',
-      'Are you sure you want to close this job? This action cannot be undone.',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Close Job',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await closeJob(jobId).unwrap();
-              Alert.alert('Success', 'Job closed successfully');
-              refetch();
-            } catch (error: any) {
-              Alert.alert(
-                'Error',
-                error?.data?.message || 'Failed to close job',
-              );
-            }
-          },
-        },
-      ],
-    );
+    closeJobDialog.showConfirmation({
+      title: 'Close Job',
+      message: 'Are you sure you want to close this job? This action cannot be undone.',
+      confirmText: 'Close Job',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      icon: 'x-circle',
+      onConfirm: async () => {
+        try {
+          await closeJob(jobId).unwrap();
+          showSuccessToast('Job closed successfully');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to close job', error);
+        }
+      },
+    });
   };
 
   const handleMenuAction = (action: string) => {
@@ -129,18 +145,12 @@ const JobManagement: React.FC = () => {
       navigation.navigate('UpdateJob', {jobId: selectedJobId});
     } else if (action === 'duplicate') {
       // TODO: Implement duplicate functionality
-      Alert.alert('Info', 'Duplicate functionality coming soon');
+      showInfoToast('Info', 'Duplicate functionality coming soon');
     } else if (action === 'close') {
       handleCloseJob(selectedJobId);
     }
   };
 
-  //on focus screen latest data fetch
-  useEffect(() => {
-    if (isFocused) {
-      refetch(); 
-    }
-  }, [isFocused, refetch]);
 
   useEffect(() => {
     if (search.trim() === '') return;
@@ -279,7 +289,8 @@ const JobManagement: React.FC = () => {
   const isSmallScreen = screenWidth < 375;
 
   return (
-    <DrawerHeaderWrapper headerTitle="Job Management">
+    <>
+      <DrawerHeaderWrapper headerTitle="Job Management" leftIcon="briefcase">
       <View style={styles.container}>
         <View style={styles.headerSection}>
           <Typography style={styles.heading}>Job Listings</Typography>
@@ -342,11 +353,8 @@ const JobManagement: React.FC = () => {
           ]}
           refreshControl={
             <RefreshControl
-              refreshing={isFetching && page === 1}
-              onRefresh={() => {
-                dispatch(setPage(1));
-                refetch();
-              }}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
               colors={['#FCA311']}
               tintColor="#FCA311"
             />
@@ -393,6 +401,19 @@ const JobManagement: React.FC = () => {
         />
       </View>
     </DrawerHeaderWrapper>
+      <ConfirmationDialog
+        visible={closeJobDialog.visible}
+        onClose={closeJobDialog.hideConfirmation}
+        onConfirm={closeJobDialog.handleConfirm}
+        title={closeJobDialog.options?.title || ''}
+        message={closeJobDialog.options?.message || ''}
+        confirmText={closeJobDialog.options?.confirmText}
+        cancelText={closeJobDialog.options?.cancelText}
+        variant={closeJobDialog.options?.variant}
+        icon={closeJobDialog.options?.icon}
+        loading={closeJobDialog.loading}
+      />
+    </>
   );
 };
 /* -------------------------------------------------------------------------- */

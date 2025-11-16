@@ -9,6 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
+import {useFocusEffect} from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 import LineChart from 'react-native-simple-line-chart';
 import SeekerHeaderWrapper from '@/components/wrapper/SeekerHeaderWrapper';
@@ -125,6 +126,25 @@ const SeekerEarning = () => {
     page,
     limit: 10,
   });
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Refetch data when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+    }, [refetch]),
+  );
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    setPage(1);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // Calculate filtered earnings based on tab
   // Use dummy data if API data is not available
@@ -315,7 +335,7 @@ const SeekerEarning = () => {
   };
 
   return (
-    <SeekerHeaderWrapper headerTitle="Earnings">
+    <SeekerHeaderWrapper headerTitle="Earnings" leftIcon="dollar-sign">
       <View style={styles.container}>
         {/* Header Section */}
         <View style={styles.headerSection}>
@@ -465,11 +485,8 @@ const SeekerEarning = () => {
             ]}
             refreshControl={
               <RefreshControl
-                refreshing={isFetching && page === 1}
-                onRefresh={() => {
-                  setPage(1);
-                  refetch();
-                }}
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
                 colors={['#FCA311']}
                 tintColor="#FCA311"
               />

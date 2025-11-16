@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
 import React, {useState, useEffect} from 'react';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import {NavigationProp} from '@react-navigation/native';
 import SeekerHeaderWrapper from '@/components/wrapper/SeekerHeaderWrapper';
 import Feather from 'react-native-vector-icons/Feather';
@@ -38,10 +38,29 @@ const SeekerJob = () => {
     search: search.trim() || undefined,
   });
 
+  const [refreshing, setRefreshing] = useState(false);
+
   useEffect(() => {
     // Reset to page 1 when search changes
     dispatch(setPage(1));
   }, [search, dispatch]);
+
+  // Refetch data when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+    }, [refetch]),
+  );
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    dispatch(setPage(1));
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const loadMore = () => {
     if (!isFetching && data?.hasMore) {
@@ -152,7 +171,7 @@ const SeekerJob = () => {
   return (
     <SeekerHeaderWrapper
       headerTitle="Find Jobs"
-      leftIconSource={require('@/assets/images/jobManagement.png')}
+      leftIcon="briefcase"
       showNotification>
       <View style={styles.container}>
         {/* Header Section */}
@@ -210,11 +229,8 @@ const SeekerJob = () => {
             ]}
             refreshControl={
               <RefreshControl
-                refreshing={isFetching && page === 1}
-                onRefresh={() => {
-                  dispatch(setPage(1));
-                  refetch();
-                }}
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
                 colors={['#FCA311']}
                 tintColor="#FCA311"
               />

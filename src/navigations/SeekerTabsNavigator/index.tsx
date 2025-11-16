@@ -87,8 +87,7 @@ export default function SeekerTabsNavigator() {
         name="Profile"
         component={ProfileScreen}
         options={{
-          headerShown: true,
-          title: 'Profile',
+          headerShown: false,
           tabBarLabel: 'Profile',
           tabBarIcon: ({ focused, color }) => (
             <View style={[styles.iconContainer, focused && styles.activeIconContainer]}>

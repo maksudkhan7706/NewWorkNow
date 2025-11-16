@@ -13,6 +13,9 @@ import {
   Dimensions,
   Platform,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
+import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
 import {useNavigation} from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
@@ -74,10 +77,11 @@ const SavedSearches: React.FC = () => {
     useUpdateSavedSearchMutation();
   const [deleteSearch, {isLoading: isDeleting}] =
     useDeleteSavedSearchMutation();
+  const deleteDialog = useConfirmationDialog();
 
   const handleCreate = async () => {
     if (!formData.name.trim()) {
-      Alert.alert('Error', 'Please enter a name for your saved search');
+      showErrorToast('Validation Error', 'Please enter a name for your saved search');
       return;
     }
 
@@ -101,7 +105,7 @@ const SavedSearches: React.FC = () => {
         payload.searchCriteria.skills = formData.skills;
 
       await createSearch(payload).unwrap();
-      Alert.alert('Success', 'Saved search created successfully');
+      showSuccessToast('Saved search created successfully');
       setShowCreateModal(false);
       setFormData({
         name: '',
@@ -114,31 +118,28 @@ const SavedSearches: React.FC = () => {
       });
       refetch();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to create saved search');
+      showErrorToast('Failed to create saved search', error);
     }
   };
 
   const handleDelete = (searchId: string) => {
-    Alert.alert(
-      'Delete Saved Search',
-      'Are you sure you want to delete this saved search?',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteSearch(searchId).unwrap();
-              Alert.alert('Success', 'Saved search deleted successfully');
-              refetch();
-            } catch (error: any) {
-              Alert.alert('Error', error?.data?.message || 'Failed to delete');
-            }
-          },
-        },
-      ],
-    );
+    deleteDialog.showConfirmation({
+      title: 'Delete Saved Search',
+      message: 'Are you sure you want to delete this saved search?',
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      icon: 'trash-2',
+      onConfirm: async () => {
+        try {
+          await deleteSearch(searchId).unwrap();
+          showSuccessToast('Saved search deleted successfully');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to delete saved search', error);
+        }
+      },
+    });
   };
 
   const handleToggleNotifications = async (search: SavedSearch) => {
@@ -151,7 +152,7 @@ const SavedSearches: React.FC = () => {
       }).unwrap();
       refetch();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to update');
+      showErrorToast('Failed to update saved search', error);
     }
   };
 
@@ -299,8 +300,10 @@ const SavedSearches: React.FC = () => {
   );
 
   return (
-    <SeekerHeaderWrapper 
+    <>
+      <SeekerHeaderWrapper 
       headerTitle="Saved Searches"
+      leftIcon="search"
       showBackButton={true}
       showNotification={false}>
       <View style={styles.container}>
@@ -555,6 +558,19 @@ const SavedSearches: React.FC = () => {
         </Modal>
       </View>
     </SeekerHeaderWrapper>
+      <ConfirmationDialog
+        visible={deleteDialog.visible}
+        onClose={deleteDialog.hideConfirmation}
+        onConfirm={deleteDialog.handleConfirm}
+        title={deleteDialog.options?.title || ''}
+        message={deleteDialog.options?.message || ''}
+        confirmText={deleteDialog.options?.confirmText}
+        cancelText={deleteDialog.options?.cancelText}
+        variant={deleteDialog.options?.variant}
+        icon={deleteDialog.options?.icon}
+        loading={deleteDialog.loading}
+      />
+    </>
   );
 };
 

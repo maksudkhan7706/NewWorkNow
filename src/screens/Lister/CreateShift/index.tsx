@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Dimensions,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {Controller, useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
@@ -117,17 +118,12 @@ const CreateShift: React.FC = () => {
       };
 
       await createShift(payload).unwrap();
-      Alert.alert('Success', 'Shift created successfully', [
-        {
-          text: 'OK',
-          onPress: () => navigation.goBack(),
-        },
-      ]);
+      showSuccessToast('Shift created successfully');
+      setTimeout(() => {
+        navigation.goBack();
+      }, 1500);
     } catch (error: any) {
-      Alert.alert(
-        'Error',
-        error?.data?.message || 'Failed to create shift',
-      );
+      showErrorToast('Failed to create shift', error);
     }
   };
 

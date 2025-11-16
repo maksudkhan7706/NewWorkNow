@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import {NavigationProp} from '@react-navigation/native';
 import Typography from '@/components/ui/Typography';
 import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
@@ -83,14 +83,28 @@ const DashboardScreen = () => {
     return matchesSearch && matchesTimeframe;
   });
 
-  const handleRefresh = () => {
-    refetch();
-    refetchUpcoming();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([refetch(), refetchUpcoming()]);
+    } finally {
+      setRefreshing(false);
+    }
   };
+
+  // Refetch data when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+      refetchUpcoming();
+    }, [refetch, refetchUpcoming]),
+  );
 
   if (isLoading || upcomingLoading) {
     return (
-      <DrawerHeaderWrapper headerTitle="Dashboard">
+      <DrawerHeaderWrapper headerTitle="Dashboard" leftIcon="grid">
         <View style={styles.loaderContainer}>
           <ActivityIndicator size="large" color="#FCA311" />
           <Typography style={styles.loaderText}>
@@ -201,7 +215,17 @@ const DashboardScreen = () => {
   };
 
   return (
-    <DrawerHeaderWrapper headerTitle="Dashboard">
+    <DrawerHeaderWrapper 
+      headerTitle="Dashboard" 
+      leftIcon="grid"
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          colors={['#FCA311']}
+          tintColor="#FCA311"
+        />
+      }>
       <View style={styles.container}>
         {/* Quick Summary Section */}
         <View style={styles.quickSummaryHeader}>

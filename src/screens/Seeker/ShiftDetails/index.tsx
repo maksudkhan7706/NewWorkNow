@@ -9,6 +9,9 @@ import {
   Linking,
   Dimensions,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
+import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 import dayjs from 'dayjs';
@@ -39,6 +42,7 @@ const SeekerShiftDetails: React.FC = () => {
   );
   const [cancelShift, {isLoading: isCancelling}] =
     useCancelSeekerShiftMutation();
+  const cancelShiftDialog = useConfirmationDialog();
   const [showContact, setShowContact] = useState(false);
   const {data: employerContact} = useGetSeekerShiftEmployerContactQuery(
     shiftId || '',
@@ -46,29 +50,23 @@ const SeekerShiftDetails: React.FC = () => {
   );
 
   const handleCancelShift = () => {
-    Alert.alert(
-      'Cancel Shift',
-      'Are you sure you want to cancel this shift? This action cannot be undone.',
-      [
-        {text: 'No', style: 'cancel'},
-        {
-          text: 'Yes',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await cancelShift(shiftId).unwrap();
-              Alert.alert('Success', 'Shift cancelled successfully');
-              refetch();
-            } catch (error: any) {
-              Alert.alert(
-                'Error',
-                error?.data?.message || 'Failed to cancel shift',
-              );
-            }
-          },
-        },
-      ],
-    );
+    cancelShiftDialog.showConfirmation({
+      title: 'Cancel Shift',
+      message: 'Are you sure you want to cancel this shift? This action cannot be undone.',
+      confirmText: 'Yes',
+      cancelText: 'No',
+      variant: 'danger',
+      icon: 'x-circle',
+      onConfirm: async () => {
+        try {
+          await cancelShift(shiftId).unwrap();
+          showSuccessToast('Shift cancelled successfully');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to cancel shift', error);
+        }
+      },
+    });
   };
 
   const handleGetEmployerContact = () => {
@@ -103,7 +101,7 @@ const SeekerShiftDetails: React.FC = () => {
 
   if (isLoading) {
     return (
-      <SeekerHeaderWrapper headerTitle="Shift Details">
+      <SeekerHeaderWrapper headerTitle="Shift Details" leftIcon="clock" showBackButton={true}>
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color="#FCA311" />
         </View>
@@ -113,7 +111,7 @@ const SeekerShiftDetails: React.FC = () => {
 
   if (!shift) {
     return (
-      <SeekerHeaderWrapper headerTitle="Shift Details">
+      <SeekerHeaderWrapper headerTitle="Shift Details" leftIcon="clock" showBackButton={true}>
         <View style={styles.centerContainer}>
           <Feather name="alert-circle" size={64} color="#D1D5DB" />
           <Typography style={styles.errorText}>Shift not found</Typography>
@@ -138,7 +136,8 @@ const SeekerShiftDetails: React.FC = () => {
     : undefined;
 
   return (
-    <SeekerHeaderWrapper headerTitle="Shift Details">
+    <>
+      <SeekerHeaderWrapper headerTitle="Shift Details">
       <ScrollView 
         style={styles.container} 
         showsVerticalScrollIndicator={false}
@@ -392,6 +391,19 @@ const SeekerShiftDetails: React.FC = () => {
         </View>
       </ScrollView>
     </SeekerHeaderWrapper>
+      <ConfirmationDialog
+        visible={cancelShiftDialog.visible}
+        onClose={cancelShiftDialog.hideConfirmation}
+        onConfirm={cancelShiftDialog.handleConfirm}
+        title={cancelShiftDialog.options?.title || ''}
+        message={cancelShiftDialog.options?.message || ''}
+        confirmText={cancelShiftDialog.options?.confirmText}
+        cancelText={cancelShiftDialog.options?.cancelText}
+        variant={cancelShiftDialog.options?.variant}
+        icon={cancelShiftDialog.options?.icon}
+        loading={cancelShiftDialog.loading}
+      />
+    </>
   );
 };
 

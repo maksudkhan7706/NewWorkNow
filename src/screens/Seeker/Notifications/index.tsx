@@ -8,6 +8,9 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
+import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
 import {useNavigation} from '@react-navigation/native';
 import Typography from '@/components/ui/Typography';
 import Feather from 'react-native-vector-icons/Feather';
@@ -39,45 +42,44 @@ const NotificationsScreen = () => {
   const [markAsRead] = useMarkAsReadMutation();
   const [markAllAsRead, {isLoading: isMarkingAll}] = useMarkAllAsReadMutation();
   const [deleteNotification] = useDeleteNotificationMutation();
+  const deleteDialog = useConfirmationDialog();
 
   const handleMarkAsRead = async (notificationId: string) => {
     try {
       await markAsRead(notificationId).unwrap();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to mark as read');
+      showErrorToast('Failed to mark as read', error);
     }
   };
 
   const handleMarkAllAsRead = async () => {
     try {
       await markAllAsRead().unwrap();
-      Alert.alert('Success', 'All notifications marked as read');
+      showSuccessToast('All notifications marked as read');
       refetch();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to mark all as read');
+      showErrorToast('Failed to mark all as read', error);
     }
   };
 
   const handleDelete = async (notificationId: string) => {
-    Alert.alert(
-      'Delete Notification',
-      'Are you sure you want to delete this notification?',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteNotification(notificationId).unwrap();
-              refetch();
-            } catch (error: any) {
-              Alert.alert('Error', error?.data?.message || 'Failed to delete notification');
-            }
-          },
-        },
-      ],
-    );
+    deleteDialog.showConfirmation({
+      title: 'Delete Notification',
+      message: 'Are you sure you want to delete this notification?',
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      icon: 'trash-2',
+      onConfirm: async () => {
+        try {
+          await deleteNotification(notificationId).unwrap();
+          showSuccessToast('Notification deleted successfully');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to delete notification', error);
+        }
+      },
+    });
   };
 
   const getNotificationIcon = (type: string) => {
@@ -178,8 +180,10 @@ const NotificationsScreen = () => {
   };
 
   return (
-    <SeekerHeaderWrapper
+    <>
+      <SeekerHeaderWrapper
       headerTitle="Notifications"
+      leftIcon="bell"
       showBackButton={true}
       showNotification={false}>
       <View style={styles.container}>
@@ -272,6 +276,19 @@ const NotificationsScreen = () => {
         )}
       </View>
     </SeekerHeaderWrapper>
+      <ConfirmationDialog
+        visible={deleteDialog.visible}
+        onClose={deleteDialog.hideConfirmation}
+        onConfirm={deleteDialog.handleConfirm}
+        title={deleteDialog.options?.title || ''}
+        message={deleteDialog.options?.message || ''}
+        confirmText={deleteDialog.options?.confirmText}
+        cancelText={deleteDialog.options?.cancelText}
+        variant={deleteDialog.options?.variant}
+        icon={deleteDialog.options?.icon}
+        loading={deleteDialog.loading}
+      />
+    </>
   );
 };
 

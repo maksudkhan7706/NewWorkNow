@@ -8,7 +8,11 @@ import {
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
-import {useNavigation, useRoute} from '@react-navigation/native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
+import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
+import {useNavigation, useRoute, NavigationProp} from '@react-navigation/native';
+import {RootStackParamList} from '@/utils/intefaces';
 import Feather from 'react-native-vector-icons/Feather';
 import Typography from '@/components/ui/Typography';
 import InfoRow from '@/components/ui/InfoRow';
@@ -25,7 +29,7 @@ type RouteParams = {
 };
 
 const ShiftDetails: React.FC = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const route = useRoute();
   const {shiftId} = (route.params as RouteParams) || {};
 
@@ -36,6 +40,8 @@ const ShiftDetails: React.FC = () => {
     skip: !shiftId,
   });
   const [updateShift, {isLoading: isUpdating}] = useUpdateShiftMutation();
+  const cancelShiftDialog = useConfirmationDialog();
+  const markCompletedDialog = useConfirmationDialog();
 
   useEffect(() => {
     navigation.setOptions({
@@ -86,62 +92,58 @@ const ShiftDetails: React.FC = () => {
   const canMarkCompleted = shift.status === ShiftStatus.IN_PROGRESS || shift.status === ShiftStatus.SCHEDULED;
 
   const handleEdit = () => {
-    navigation.navigate('UpdateShift' as never, {shiftId: shift._id} as never);
+    navigation.navigate('UpdateShift', {shiftId: shift._id});
   };
 
   const handleCancel = () => {
-    Alert.alert(
-      'Cancel Shift',
-      'Are you sure you want to cancel this shift?',
-      [
-        {text: 'No', style: 'cancel'},
-        {
-          text: 'Yes, Cancel',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await updateShift({
-                shiftId: shift._id,
-                status: ShiftStatus.CANCELLED,
-              }).unwrap();
-              Alert.alert('Success', 'Shift cancelled successfully');
-              refetch();
-            } catch (error: any) {
-              Alert.alert('Error', error?.data?.message || 'Failed to cancel shift');
-            }
-          },
-        },
-      ],
-    );
+    cancelShiftDialog.showConfirmation({
+      title: 'Cancel Shift',
+      message: 'Are you sure you want to cancel this shift?',
+      confirmText: 'Yes, Cancel',
+      cancelText: 'No',
+      variant: 'danger',
+      icon: 'x-circle',
+      onConfirm: async () => {
+        try {
+          await updateShift({
+            shiftId: shift._id,
+            payload: {status: ShiftStatus.CANCELLED},
+          }).unwrap();
+          showSuccessToast('Shift cancelled successfully');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to cancel shift', error);
+        }
+      },
+    });
   };
 
   const handleMarkCompleted = () => {
-    Alert.alert(
-      'Mark as Completed',
-      'Are you sure you want to mark this shift as completed?',
-      [
-        {text: 'No', style: 'cancel'},
-        {
-          text: 'Yes, Mark Completed',
-          onPress: async () => {
-            try {
-              await updateShift({
-                shiftId: shift._id,
-                status: ShiftStatus.COMPLETED,
-              }).unwrap();
-              Alert.alert('Success', 'Shift marked as completed');
-              refetch();
-            } catch (error: any) {
-              Alert.alert('Error', error?.data?.message || 'Failed to mark shift as completed');
-            }
-          },
-        },
-      ],
-    );
+    markCompletedDialog.showConfirmation({
+      title: 'Mark as Completed',
+      message: 'Are you sure you want to mark this shift as completed?',
+      confirmText: 'Yes, Mark Completed',
+      cancelText: 'No',
+      variant: 'info',
+      icon: 'check-circle',
+      onConfirm: async () => {
+        try {
+          await updateShift({
+            shiftId: shift._id,
+            payload: {status: ShiftStatus.COMPLETED},
+          }).unwrap();
+          showSuccessToast('Shift marked as completed');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to mark shift as completed', error);
+        }
+      },
+    });
   };
 
   return (
-    <ScrollView 
+    <>
+      <ScrollView 
       style={styles.container} 
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.scrollContent}>
@@ -157,7 +159,7 @@ const ShiftDetails: React.FC = () => {
                 {shift.jobId?.jobTitle || 'Shift Details'}
               </Typography>
               <Typography style={styles.shiftId}>
-                Shift ID: {shift.shiftId || shift._id || 'N/A'}
+                Shift ID: {shift._id || 'N/A'}
               </Typography>
             </View>
           </View>
@@ -357,6 +359,31 @@ const ShiftDetails: React.FC = () => {
         </View>
       </View>
     </ScrollView>
+      <ConfirmationDialog
+        visible={cancelShiftDialog.visible}
+        onClose={cancelShiftDialog.hideConfirmation}
+        onConfirm={cancelShiftDialog.handleConfirm}
+        title={cancelShiftDialog.options?.title || ''}
+        message={cancelShiftDialog.options?.message || ''}
+        confirmText={cancelShiftDialog.options?.confirmText}
+        cancelText={cancelShiftDialog.options?.cancelText}
+        variant={cancelShiftDialog.options?.variant}
+        icon={cancelShiftDialog.options?.icon}
+        loading={cancelShiftDialog.loading}
+      />
+      <ConfirmationDialog
+        visible={markCompletedDialog.visible}
+        onClose={markCompletedDialog.hideConfirmation}
+        onConfirm={markCompletedDialog.handleConfirm}
+        title={markCompletedDialog.options?.title || ''}
+        message={markCompletedDialog.options?.message || ''}
+        confirmText={markCompletedDialog.options?.confirmText}
+        cancelText={markCompletedDialog.options?.cancelText}
+        variant={markCompletedDialog.options?.variant}
+        icon={markCompletedDialog.options?.icon}
+        loading={markCompletedDialog.loading}
+      />
+    </>
   );
 };
 

@@ -11,8 +11,11 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
+import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
-import {NavigationProp, useNavigation} from '@react-navigation/native';
+import {NavigationProp, useNavigation, useFocusEffect} from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 import SeekerHeaderWrapper from '@/components/wrapper/SeekerHeaderWrapper';
 import Typography from '@/components/ui/Typography';
@@ -23,25 +26,7 @@ import {useWithdrawApplicationMutation} from '@/services/application.service';
 import {ApplicationStatus} from '@/types/application';
 import {RootStackParamList} from '@/utils/intefaces';
 import {formatDate} from '@/utils/functions';
-
-type SeekerApplication = {
-  _id: string;
-  applicationId: string;
-  jobId?: {
-    _id: string;
-    jobTitle?: string;
-    jobWorkLocation?: string;
-    jobAmount?: number;
-    jobPaymentType?: string;
-    createdBy?: {
-      _id: string;
-      first_name?: string;
-      last_name?: string;
-    };
-  };
-  status: string;
-  appliedAt: string;
-};
+import type {SeekerApplication as SeekerApplicationType} from '@/types/dashboard';
 
 const SeekerApplication: React.FC = () => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
@@ -77,6 +62,9 @@ const SeekerApplication: React.FC = () => {
 
   const [withdrawApplication, {isLoading: isWithdrawing}] =
     useWithdrawApplicationMutation();
+  const withdrawDialog = useConfirmationDialog();
+
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (statusFilter !== 'all') {
@@ -84,30 +72,41 @@ const SeekerApplication: React.FC = () => {
     }
   }, [statusFilter]);
 
+  // Refetch data when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+    }, [refetch]),
+  );
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    setPage(1);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const handleWithdraw = (applicationId: string) => {
-    Alert.alert(
-      'Withdraw Application',
-      'Are you sure you want to withdraw this application?',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Withdraw',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await withdrawApplication(applicationId).unwrap();
-              Alert.alert('Success', 'Application withdrawn successfully');
-              refetch();
-            } catch (error: any) {
-              Alert.alert(
-                'Error',
-                error?.data?.message || 'Failed to withdraw application',
-              );
-            }
-          },
-        },
-      ],
-    );
+    withdrawDialog.showConfirmation({
+      title: 'Withdraw Application',
+      message: 'Are you sure you want to withdraw this application?',
+      confirmText: 'Withdraw',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      icon: 'x-circle',
+      onConfirm: async () => {
+        try {
+          await withdrawApplication(applicationId).unwrap();
+          showSuccessToast('Application withdrawn successfully');
+          refetch();
+        } catch (error: any) {
+          showErrorToast('Failed to withdraw application', error);
+        }
+      },
+    });
   };
 
   const getStatusBadgeStyle = (status: string) => {
@@ -133,14 +132,14 @@ const SeekerApplication: React.FC = () => {
     {label: 'Rejected', value: ApplicationStatus.REJECTED},
   ];
 
-  const renderItem = ({item}: {item: SeekerApplication}) => {
+  const renderItem = ({item}: {item: SeekerApplicationType}) => {
     const statusStyle = getStatusBadgeStyle(item.status);
     const jobId = item.jobId?._id;
-    const canRate = (item.status === ApplicationStatus.HIRED || item.status === 'completed') && item.jobId?.createdBy?._id;
-    const listerUserId = item.jobId?.createdBy?._id;
-    const listerName = item.jobId?.createdBy?.first_name 
-      ? `${item.jobId.createdBy.first_name} ${item.jobId.createdBy.last_name || ''}`.trim()
-      : undefined;
+    // Note: createdBy is not part of the SeekerApplication type from API
+    // Rating functionality may need to be updated when API provides this data
+    const canRate = false; // Disabled until API provides createdBy data
+    const listerUserId = undefined;
+    const listerName = undefined;
 
     return (
       <View style={styles.card}>
@@ -210,8 +209,8 @@ const SeekerApplication: React.FC = () => {
                   userName: listerName,
                   userRole: 'Gig Lister',
                   jobId: jobId,
-                  applicationId: item.applicationId,
-                } as never);
+                  applicationId: item._id,
+                });
               }}
               activeOpacity={0.7}>
               <Feather name="star" size={16} color="#FCA311" />
@@ -221,7 +220,7 @@ const SeekerApplication: React.FC = () => {
           {item.status === ApplicationStatus.APPLIED && (
             <TouchableOpacity
               style={styles.withdrawButton}
-              onPress={() => handleWithdraw(item.applicationId || item._id)}
+              onPress={() => handleWithdraw(item._id)}
               activeOpacity={0.7}
               disabled={isWithdrawing}>
               {isWithdrawing ? (
@@ -242,7 +241,8 @@ const SeekerApplication: React.FC = () => {
   };
 
   return (
-    <SeekerHeaderWrapper headerTitle="My Applications">
+    <>
+      <SeekerHeaderWrapper headerTitle="My Applications" leftIcon="file-text">
       <View style={styles.container}>
         {/* Header Section */}
         <View style={styles.headerSection}>
@@ -310,7 +310,7 @@ const SeekerApplication: React.FC = () => {
         ) : (
           <FlatList
             data={data.applications}
-            keyExtractor={item => item._id || item.applicationId}
+            keyExtractor={item => item._id}
             renderItem={renderItem}
             contentContainerStyle={[
               styles.listContent,
@@ -318,11 +318,8 @@ const SeekerApplication: React.FC = () => {
             ]}
             refreshControl={
               <RefreshControl
-                refreshing={isFetching && page === 1}
-                onRefresh={() => {
-                  setPage(1);
-                  refetch();
-                }}
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
                 colors={['#FCA311']}
                 tintColor="#FCA311"
               />
@@ -350,6 +347,19 @@ const SeekerApplication: React.FC = () => {
         )}
       </View>
     </SeekerHeaderWrapper>
+      <ConfirmationDialog
+        visible={withdrawDialog.visible}
+        onClose={withdrawDialog.hideConfirmation}
+        onConfirm={withdrawDialog.handleConfirm}
+        title={withdrawDialog.options?.title || ''}
+        message={withdrawDialog.options?.message || ''}
+        confirmText={withdrawDialog.options?.confirmText}
+        cancelText={withdrawDialog.options?.cancelText}
+        variant={withdrawDialog.options?.variant}
+        icon={withdrawDialog.options?.icon}
+        loading={withdrawDialog.loading}
+      />
+    </>
   );
 };
 

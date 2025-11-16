@@ -286,7 +286,7 @@ const GigSeekerManagement = () => {
   const isSmallScreen = screenWidth < 375;
 
   return (
-    <DrawerHeaderWrapper headerTitle="Seeker Management">
+    <DrawerHeaderWrapper headerTitle="Seeker Management" leftIcon="users">
       <View style={styles.container}>
         <View style={styles.headerSection}>
           <Typography style={styles.heading}>Gig Seeker Listing</Typography>

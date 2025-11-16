@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
+import {showSuccessToast, showErrorToast} from '@/utils/toast';
 import useOptions from '@/hooks/useOptions';
 import {useNavigation} from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
@@ -162,7 +163,7 @@ const CreateNewJobSection = () => {
       };
 
       const res = await createJob(payload).unwrap();
-      Alert.alert('Success', 'Job created successfully!');
+      showSuccessToast('Job created successfully!');
       console.log('Job Created:', res);
       navigation.navigate('OnboardingFlow', {
         screen: 'Tabs',
@@ -172,11 +173,7 @@ const CreateNewJobSection = () => {
       });
     } catch (err: any) {
       console.error('Error creating job:', err);
-      const msg =
-        err?.data?.message?.[0] ||
-        err?.error ||
-        'Failed to create job. Please try again.';
-      Alert.alert('Error', msg);
+      showErrorToast('Failed to create job', err);
     }
   };
 
@@ -221,26 +218,18 @@ const CreateNewJobSection = () => {
       };
 
       await createJob(payload).unwrap();
-      Alert.alert('Success', 'Job saved as draft successfully!', [
-        {
-          text: 'OK',
-          onPress: () => {
-            navigation.navigate('OnboardingFlow', {
-              screen: 'Tabs',
-              params: {
-                screen: 'Jobs',
-              },
-            });
+      showSuccessToast('Job saved as draft successfully!');
+      setTimeout(() => {
+        navigation.navigate('OnboardingFlow', {
+          screen: 'Tabs',
+          params: {
+            screen: 'Jobs',
           },
-        },
-      ]);
+        });
+      }, 1500);
     } catch (err: any) {
       console.error('Error creating job:', err);
-      const msg =
-        err?.data?.message?.[0] ||
-        err?.error ||
-        'Failed to create job. Please try again.';
-      Alert.alert('Error', msg);
+      showErrorToast('Failed to save job as draft', err);
     } finally {
       setSavingAsDraft(false);
     }
