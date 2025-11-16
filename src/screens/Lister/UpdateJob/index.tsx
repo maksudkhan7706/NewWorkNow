@@ -1,7 +1,15 @@
 import React, {useState, useEffect} from 'react';
-import {StyleSheet, View, ScrollView, Alert} from 'react-native';
+import {
+  StyleSheet,
+  View,
+  ScrollView,
+  Alert,
+  TouchableOpacity,
+  ActivityIndicator,
+  Dimensions,
+} from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
-import CustomButton from '@/components/ui/CustomButton';
+import Feather from 'react-native-vector-icons/Feather';
 import useOptions from '@/hooks/useOptions';
 import FormStepOne from '../CreateNewJobSection/components/FormStepOne';
 import FormStepTwo from '../CreateNewJobSection/components/FormStepTwo';
@@ -47,6 +55,8 @@ const UpdateJob = () => {
     preferredShift: '',
     enableSmart: false,
     shortlisting: false,
+    payType: 'hourly',
+    amount: 0,
   });
 
   const [skillInput, setSkillInput] = useState('');
@@ -57,6 +67,9 @@ const UpdateJob = () => {
   // Populate form when job details are loaded
   useEffect(() => {
     if (jobDetails) {
+      // Map paymentType: 'contractual' -> 'fixed', 'hourly' -> 'hourly'
+      const payType = jobDetails.paymentType === 'contractual' ? 'fixed' : 'hourly';
+      
       setForm({
         jobTitle: jobDetails.jobTitle || '',
         industry: jobDetails.industry || '',
@@ -73,6 +86,8 @@ const UpdateJob = () => {
         preferredShift: jobDetails.preferredShift || '',
         enableSmart: jobDetails.enableSmartRecommendations || false,
         shortlisting: jobDetails.autoShortlistCandidates || false,
+        payType: payType,
+        amount: jobDetails.amount || 0,
       });
       setValue(jobDetails.matchScore || 50);
     }
@@ -155,6 +170,10 @@ const UpdateJob = () => {
 
   const handleSubmit = async () => {
     try {
+      // Map payment type: 'fixed' -> 'contractual', 'hourly' -> 'hourly'
+      const paymentType: 'hourly' | 'contractual' = form.payType === 'fixed' ? 'contractual' : (form.payType || 'hourly');
+      const preferredShift: 'Morning' | 'Evening' | 'Night' = (form.preferredShift as 'Morning' | 'Evening' | 'Night') || 'Night';
+      
       const payload = {
         _id: jobId,
         jobTitle: form.jobTitle,
@@ -167,8 +186,8 @@ const UpdateJob = () => {
         description: form.description || '',
         amount: Number(form.amount) || 0,
         positions: Number(form.positions) || 1,
-        paymentType: 'hourly',
-        preferredShift: form.preferredShift || 'Night',
+        paymentType: paymentType,
+        preferredShift: preferredShift,
         matchScore: value,
         enableSmartRecommendations: form.enableSmart || false,
         autoShortlistCandidates: form.shortlisting || false,
@@ -181,17 +200,46 @@ const UpdateJob = () => {
       Alert.alert('Success', 'Job updated successfully');
       navigation.goBack();
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to update job');
+      const msg =
+        error?.data?.message?.[0] ||
+        error?.data?.message ||
+        error?.error ||
+        'Failed to update job. Please try again.';
+      Alert.alert('Error', msg);
     }
   };
 
   const renderStepDots = () => (
-    <View style={styles.dotsContainer}>
-      {steps.map((_, index) => (
-        <View
-          key={index}
-          style={[styles.dot, step === index && styles.activeDot]}
-        />
+    <View style={styles.progressContainer}>
+      {steps.map((stepName, index) => (
+        <View key={index} style={styles.stepItem}>
+          <View
+            style={[
+              styles.stepCircle,
+              step >= index && styles.stepCircleActive,
+            ]}>
+            {step > index ? (
+              <Feather name="check" size={16} color="#fff" />
+            ) : (
+              <Typography style={styles.stepNumber}>{index + 1}</Typography>
+            )}
+          </View>
+          <Typography
+            style={[
+              styles.stepLabel,
+              step >= index && styles.stepLabelActive,
+            ]}>
+            {stepName}
+          </Typography>
+          {index < steps.length - 1 && (
+            <View
+              style={[
+                styles.stepLine,
+                step > index && styles.stepLineActive,
+              ]}
+            />
+          )}
+        </View>
       ))}
     </View>
   );
@@ -205,104 +253,218 @@ const UpdateJob = () => {
   }
 
   return (
-    <ScrollView style={styles.container}>
-      {renderStepDots()}
-      {step === 0 && (
-        <FormStepOne
-          form={form}
-          errors={errors}
-          handleChange={handleChange}
-        />
-      )}
-      {step === 1 && (
-        <FormStepTwo
-          form={form}
-          errors={errors}
-          handleChange={handleChange as (key: string, value: any) => void}
-          skillInput={skillInput}
-          setSkillInput={setSkillInput}
-          handleAddSkill={handleAddSkill}
-          handleRemoveSkill={handleRemoveSkill}
-          value={value}
-          setValue={setValue}
-          experienceOptions={experienceOptions}
-          educationOptions={educationOptions}
-        />
-      )}
-      {step === 2 && (
-        <FormStepThree
-          form={form}
-          errors={errors}
-          handleChange={handleChange}
-        />
-      )}
-      <View style={styles.buttonRow}>
-        {step > 0 ? (
-          <>
-            <CustomButton
-              title="Previous"
-              onPress={handlePrev}
-              style={styles.prevButton}
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}>
+        {renderStepDots()}
+        <View style={styles.formContainer}>
+          {step === 0 && (
+            <FormStepOne
+              form={form}
+              errors={errors}
+              handleChange={handleChange}
             />
-            <CustomButton
-              title={step === 2 ? 'Update Job' : 'Next'}
-              onPress={handleNext}
-              style={styles.nextButton}
-              loading={isLoading}
+          )}
+          {step === 1 && (
+            <FormStepTwo
+              form={form}
+              errors={errors}
+              handleChange={handleChange as (key: string, value: any) => void}
+              skillInput={skillInput}
+              setSkillInput={setSkillInput}
+              handleAddSkill={handleAddSkill}
+              handleRemoveSkill={handleRemoveSkill}
+              value={value}
+              setValue={setValue}
+              experienceOptions={experienceOptions}
+              educationOptions={educationOptions}
             />
-          </>
-        ) : (
-          <CustomButton
-            title="Next"
-            onPress={handleNext}
-            style={styles.nextButton}
-          />
+          )}
+          {step === 2 && (
+            <FormStepThree
+              form={form}
+              errors={errors}
+              handleChange={handleChange}
+            />
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Action Buttons */}
+      <View style={styles.buttonContainer}>
+        {step > 0 && (
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={handlePrev}
+            activeOpacity={0.7}>
+            <Feather name="arrow-left" size={18} color="#6B7280" />
+            <Typography style={styles.backButtonText}>Back</Typography>
+          </TouchableOpacity>
         )}
+        <View style={{flex: 1}} />
+        <TouchableOpacity
+          style={styles.nextButton}
+          onPress={handleNext}
+          activeOpacity={0.8}
+          disabled={isLoading}>
+          {isLoading ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <>
+              <Typography style={styles.nextButtonText}>
+                {step === 2 ? 'Update Job' : 'Next'}
+              </Typography>
+              {step < 2 && (
+                <Feather name="arrow-right" size={18} color="#fff" />
+              )}
+            </>
+          )}
+        </TouchableOpacity>
       </View>
-    </ScrollView>
+
+      {isLoading && (
+        <View style={styles.loadingOverlay}>
+          <Loading />
+        </View>
+      )}
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#F9FAFB',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 100,
   },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#F9FAFB',
   },
-  dotsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 20,
-    gap: 8,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#E8E8E8',
-  },
-  activeDot: {
-    backgroundColor: '#FCA311',
-    width: 24,
-  },
-  buttonRow: {
+  progressContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: 16,
-    gap: 12,
+    alignItems: 'center',
+    paddingHorizontal: Dimensions.get('window').width < 375 ? 12 : 20,
+    paddingVertical: 20,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
   },
-  prevButton: {
+  stepItem: {
     flex: 1,
-    backgroundColor: '#E8E8E8',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  stepCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#E5E7EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  stepCircleActive: {
+    backgroundColor: '#FCA311',
+  },
+  stepNumber: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#6B7280',
+  },
+  stepLabel: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  stepLabelActive: {
+    color: '#111827',
+    fontWeight: '600',
+  },
+  stepLine: {
+    position: 'absolute',
+    top: 18,
+    left: '50%',
+    right: '-50%',
+    height: 2,
+    backgroundColor: '#E5E7EB',
+    zIndex: -1,
+  },
+  stepLineActive: {
+    backgroundColor: '#FCA311',
+  },
+  formContainer: {
+    padding: Dimensions.get('window').width < 375 ? 12 : 16,
+  },
+  buttonContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Dimensions.get('window').width < 375 ? 12 : 16,
+    paddingVertical: 16,
+    backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: -2},
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginRight: 12,
+  },
+  backButtonText: {
+    fontSize: 16,
+    color: '#6B7280',
+    fontWeight: '500',
+    marginLeft: 6,
   },
   nextButton: {
-    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 12,
     backgroundColor: '#FCA311',
+    shadowColor: '#FCA311',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+    minWidth: 120,
+  },
+  nextButtonText: {
+    fontSize: 16,
+    color: '#fff',
+    fontWeight: '600',
+    marginRight: 6,
+  },
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
   },
 });
 

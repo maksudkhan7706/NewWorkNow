@@ -19,9 +19,13 @@ const userSlice = createSlice({
       state.userDetails = action.payload;
       state.token = action.payload.access_token;
     },
+
+    setUserDetails: (state, action) => {
+      state.userDetails = {...state.userDetails, ...action.payload};
+    },
   },
 });
 
-export const {userLogout, userLogin} = userSlice.actions;
+export const {userLogout, userLogin, setUserDetails} = userSlice.actions;
 
 export default userSlice;

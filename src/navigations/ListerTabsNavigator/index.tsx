@@ -1,7 +1,8 @@
 // navigations/MainTabsNavigator.tsx
 import React from 'react';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import {Image, StyleSheet} from 'react-native';
+import {StyleSheet, View, Platform} from 'react-native';
+import Feather from 'react-native-vector-icons/Feather';
 
 import DashboardScreen from '@/screens/Lister/Dashboard';
 import JobManagement from '@/screens/Lister/JobManagement';
@@ -17,25 +18,36 @@ export default function MainTabsNavigator() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: '#FCA311',
-        tabBarInactiveTintColor: '#999',
+        tabBarInactiveTintColor: '#9CA3AF',
         tabBarStyle: {
-          height: 90,
+          height: Platform.OS === 'ios' ? 88 : 70,
           backgroundColor: '#fff',
           borderTopLeftRadius: 20,
           borderTopRightRadius: 20,
           position: 'absolute',
           borderTopWidth: 1,
-          borderTopColor:'#fff',
-        //   elevation: 10,
+          borderTopColor: '#E5E7EB',
+          paddingTop: 8,
+          paddingBottom: Platform.OS === 'ios' ? 24 : 8,
+          ...Platform.select({
+            ios: {
+              shadowColor: '#000',
+              shadowOffset: {width: 0, height: -2},
+              shadowOpacity: 0.1,
+              shadowRadius: 8,
+            },
+            android: {
+              elevation: 8,
+            },
+          }),
         },
         tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '700',
-          marginBottom: 6,
+          fontSize: 11,
+          fontWeight: '600',
+          marginTop: 4,
         },
         tabBarIconStyle: {
-          marginTop: 10,
-          marginBottom:5
+          marginTop: 4,
         },
       }}>
       <Tab.Screen
@@ -43,11 +55,10 @@ export default function MainTabsNavigator() {
         component={DashboardScreen}
         options={{
           tabBarLabel: 'Dashboard',
-          tabBarIcon: ({color}) => (
-            <Image
-              source={require('@/assets/images/dashboard.png')}
-              style={[styles.icon, {tintColor: color}]}
-            />
+          tabBarIcon: ({focused, color}) => (
+            <View style={[styles.iconContainer, focused && styles.activeIconContainer]}>
+              <Feather name="grid" size={20} color={focused ? '#FCA311' : '#9CA3AF'} />
+            </View>
           ),
         }}
       />
@@ -56,11 +67,10 @@ export default function MainTabsNavigator() {
         component={JobManagement}
         options={{
           tabBarLabel: 'Jobs',
-          tabBarIcon: ({color}) => (
-            <Image
-              source={require('@/assets/images/jobManagement.png')}
-              style={[styles.icon, {tintColor: color}]}
-            />
+          tabBarIcon: ({focused, color}) => (
+            <View style={[styles.iconContainer, focused && styles.activeIconContainer]}>
+              <Feather name="briefcase" size={20} color={focused ? '#FCA311' : '#9CA3AF'} />
+            </View>
           ),
         }}
       />
@@ -69,11 +79,10 @@ export default function MainTabsNavigator() {
         component={ApplicationManagement}
         options={{
           tabBarLabel: 'Applications',
-          tabBarIcon: ({color}) => (
-            <Image
-              source={require('@/assets/images/applicationManagement.png')}
-              style={[styles.icon, {tintColor: color}]}
-            />
+          tabBarIcon: ({focused, color}) => (
+            <View style={[styles.iconContainer, focused && styles.activeIconContainer]}>
+              <Feather name="file-text" size={20} color={focused ? '#FCA311' : '#9CA3AF'} />
+            </View>
           ),
         }}
       />
@@ -82,11 +91,10 @@ export default function MainTabsNavigator() {
         component={ShiftManagement}
         options={{
           tabBarLabel: 'Shifts',
-          tabBarIcon: ({color}) => (
-            <Image
-              source={require('@/assets/images/shiftManagement.png')}
-              style={[styles.icon, {tintColor: color}]}
-            />
+          tabBarIcon: ({focused, color}) => (
+            <View style={[styles.iconContainer, focused && styles.activeIconContainer]}>
+              <Feather name="clock" size={20} color={focused ? '#FCA311' : '#9CA3AF'} />
+            </View>
           ),
         }}
       />
@@ -95,11 +103,10 @@ export default function MainTabsNavigator() {
         component={GigSeekerManagement}
         options={{
           tabBarLabel: 'Gig Seeker',
-          tabBarIcon: ({color}) => (
-            <Image
-              source={require('@/assets/images/gigSeekerManagement.png')}
-              style={[styles.icon, {tintColor: color}]}
-            />
+          tabBarIcon: ({focused, color}) => (
+            <View style={[styles.iconContainer, focused && styles.activeIconContainer]}>
+              <Feather name="users" size={20} color={focused ? '#FCA311' : '#9CA3AF'} />
+            </View>
           ),
         }}
       />
@@ -108,5 +115,15 @@ export default function MainTabsNavigator() {
 }
 
 const styles = StyleSheet.create({
-  icon: {width: 25, height: 25,resizeMode:'contain'},
+  iconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+  },
+  activeIconContainer: {
+    backgroundColor: '#FFF7E6',
+  },
 });

@@ -56,18 +56,36 @@ const Input: React.FC<InputProps> = ({
 );
 
 const styles = StyleSheet.create({
-  label: {fontSize: 14, marginVertical: 4, fontWeight: '200'},
-  inputWrapper: {marginBottom: 12},
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  inputWrapper: {
+    marginBottom: 0,
+  },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    color: '#000',
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 15,
+    color: '#111827',
+    backgroundColor: '#fff',
   },
-  multiline: {height: 150, textAlignVertical: 'top'},
-  error: {color: 'red', fontSize: 12, marginTop: 2},
+  multiline: {
+    minHeight: 120,
+    textAlignVertical: 'top',
+    paddingTop: 14,
+  },
+  error: {
+    color: '#EF4444',
+    fontSize: 12,
+    marginTop: 6,
+    marginLeft: 4,
+  },
 });
 
 export default React.memo(Input);

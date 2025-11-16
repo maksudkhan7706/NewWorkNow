@@ -6,10 +6,12 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  Dimensions,
 } from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
+import Feather from 'react-native-vector-icons/Feather';
 import Typography from '@/components/ui/Typography';
-import CustomButton from '@/components/ui/CustomButton';
+import InfoRow from '@/components/ui/InfoRow';
 import {
   useGetShiftDetailsQuery,
   useGetShiftAssignmentsQuery,
@@ -62,141 +64,309 @@ const ShiftDetails: React.FC = () => {
     ? shift.assignees.filter(a => typeof a === 'object')
     : [];
 
+  const getStatusBadgeStyle = (status: string) => {
+    const statusLower = status.toLowerCase();
+    
+    if (statusLower.includes('completed')) {
+      return {backgroundColor: '#F3F4F6', color: '#6B7280'};
+    } else if (statusLower.includes('progress')) {
+      return {backgroundColor: '#ECFDF5', color: '#059669'};
+    } else if (statusLower.includes('scheduled')) {
+      return {backgroundColor: '#FFF7E6', color: '#FCA311'};
+    } else if (statusLower.includes('cancelled') || statusLower.includes('canceled')) {
+      return {backgroundColor: '#FEF2F2', color: '#DC2626'};
+    }
+    return {backgroundColor: '#FEF3C7', color: '#D97706'};
+  };
+
+  const statusStyle = getStatusBadgeStyle(shift.status);
+
+  const canEdit = shift.status !== ShiftStatus.CANCELLED && shift.status !== ShiftStatus.COMPLETED;
+  const canCancel = shift.status !== ShiftStatus.CANCELLED && shift.status !== ShiftStatus.COMPLETED;
+  const canMarkCompleted = shift.status === ShiftStatus.IN_PROGRESS || shift.status === ShiftStatus.SCHEDULED;
+
+  const handleEdit = () => {
+    navigation.navigate('UpdateShift' as never, {shiftId: shift._id} as never);
+  };
+
+  const handleCancel = () => {
+    Alert.alert(
+      'Cancel Shift',
+      'Are you sure you want to cancel this shift?',
+      [
+        {text: 'No', style: 'cancel'},
+        {
+          text: 'Yes, Cancel',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await updateShift({
+                shiftId: shift._id,
+                status: ShiftStatus.CANCELLED,
+              }).unwrap();
+              Alert.alert('Success', 'Shift cancelled successfully');
+              refetch();
+            } catch (error: any) {
+              Alert.alert('Error', error?.data?.message || 'Failed to cancel shift');
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleMarkCompleted = () => {
+    Alert.alert(
+      'Mark as Completed',
+      'Are you sure you want to mark this shift as completed?',
+      [
+        {text: 'No', style: 'cancel'},
+        {
+          text: 'Yes, Mark Completed',
+          onPress: async () => {
+            try {
+              await updateShift({
+                shiftId: shift._id,
+                status: ShiftStatus.COMPLETED,
+              }).unwrap();
+              Alert.alert('Success', 'Shift marked as completed');
+              refetch();
+            } catch (error: any) {
+              Alert.alert('Error', error?.data?.message || 'Failed to mark shift as completed');
+            }
+          },
+        },
+      ],
+    );
+  };
+
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <ScrollView 
+      style={styles.container} 
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={styles.scrollContent}>
       <View style={styles.content}>
         {/* Header Section */}
-        <View style={styles.header}>
-          <Typography style={styles.title}>
-            {shift.jobId?.jobTitle || 'Shift Details'}
-          </Typography>
-          <View
-            style={[
-              styles.statusBadge,
-              {
-                backgroundColor:
-                  shift.status === ShiftStatus.COMPLETED
-                    ? '#4CAF50'
-                    : shift.status === ShiftStatus.IN_PROGRESS
-                    ? '#FF9800'
-                    : shift.status === ShiftStatus.CANCELLED
-                    ? '#F44336'
-                    : '#2196F3',
-              },
-            ]}>
-            <Typography style={styles.statusText}>
-              {shift.status.toUpperCase()}
+        <View style={styles.headerCard}>
+          <View style={styles.headerContent}>
+            <View style={styles.shiftIconContainer}>
+              <Feather name="clock" size={24} color="#FCA311" />
+            </View>
+            <View style={styles.titleContainer}>
+              <Typography style={styles.title}>
+                {shift.jobId?.jobTitle || 'Shift Details'}
+              </Typography>
+              <Typography style={styles.shiftId}>
+                Shift ID: {shift.shiftId || shift._id || 'N/A'}
+              </Typography>
+            </View>
+          </View>
+          <View style={[styles.statusBadge, {backgroundColor: statusStyle.backgroundColor}]}>
+            <Typography style={[styles.statusText, {color: statusStyle.color}]}>
+              {shift.status.charAt(0).toUpperCase() + shift.status.slice(1).replace(/_/g, ' ')}
             </Typography>
           </View>
         </View>
 
         {/* Shift Information */}
-        <View style={styles.section}>
-          <Typography style={styles.sectionTitle}>Shift Information</Typography>
-          <InfoRow label="Start Date" value={formatDate(shift.startDate)} />
-          <InfoRow label="End Date" value={formatDate(shift.endDate)} />
-          <InfoRow label="Start Time" value={shift.startTime} />
-          <InfoRow label="End Time" value={shift.endTime} />
-          {shift.location && <InfoRow label="Location" value={shift.location} />}
-          {shift.notes && (
-            <View style={styles.notesContainer}>
-              <Typography style={styles.label}>Notes:</Typography>
-              <Typography style={styles.notes}>{shift.notes}</Typography>
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIconContainer}>
+              <Feather name="calendar" size={20} color="#FCA311" />
             </View>
-          )}
+            <Typography style={styles.sectionTitle}>Shift Information</Typography>
+          </View>
+          <View style={styles.sectionContent}>
+            <InfoRow label="Start Date" value={formatDate(shift.startDate)} />
+            <InfoRow label="End Date" value={formatDate(shift.endDate)} />
+            <InfoRow label="Start Time" value={shift.startTime || 'N/A'} />
+            <InfoRow label="End Time" value={shift.endTime || 'N/A'} />
+            {shift.location && <InfoRow label="Location" value={shift.location} />}
+            {shift.notes && (
+              <View style={styles.notesContainer}>
+                <Typography style={styles.notesLabel}>Notes:</Typography>
+                <Typography style={styles.notes}>{shift.notes}</Typography>
+              </View>
+            )}
+          </View>
         </View>
 
         {/* Job Information */}
         {shift.jobId && (
-          <View style={styles.section}>
-            <Typography style={styles.sectionTitle}>Job Information</Typography>
-            <InfoRow label="Job Title" value={shift.jobId.jobTitle} />
-            <InfoRow label="Work Location" value={shift.jobId.workLocation} />
-            <InfoRow
-              label="Amount"
-              value={`$${shift.jobId.amount.toLocaleString()}`}
-            />
-            <InfoRow
-              label="Payment Type"
-              value={shift.jobId.paymentType === 'hourly' ? 'Hourly' : 'Contractual'}
-            />
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="briefcase" size={20} color="#FCA311" />
+              </View>
+              <Typography style={styles.sectionTitle}>Job Information</Typography>
+            </View>
+            <View style={styles.sectionContent}>
+              <InfoRow label="Job Title" value={shift.jobId.jobTitle || 'N/A'} />
+              <InfoRow label="Work Location" value={shift.jobId.workLocation || 'N/A'} />
+              {shift.jobId.amount && (
+                <InfoRow
+                  label="Amount"
+                  value={`$${shift.jobId.amount.toLocaleString()}`}
+                />
+              )}
+              {shift.jobId.paymentType && (
+                <InfoRow
+                  label="Payment Type"
+                  value={shift.jobId.paymentType === 'hourly' ? 'Hourly' : 'Contractual'}
+                />
+              )}
+            </View>
           </View>
         )}
 
         {/* Assignees */}
-        <View style={styles.section}>
-          <Typography style={styles.sectionTitle}>
-            Assigned Workers ({assignees.length})
-          </Typography>
-          {assignees.length > 0 ? (
-            assignees.map((assignee: any, index: number) => (
-              <View key={index} style={styles.assigneeCard}>
-                <Typography style={styles.assigneeName}>
-                  {assignee.first_name} {assignee.last_name}
-                </Typography>
-                {assignee.email && (
-                  <Typography style={styles.assigneeEmail}>{assignee.email}</Typography>
-                )}
-              </View>
-            ))
-          ) : (
-            <Typography style={styles.noAssignees}>
-              No workers assigned yet
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIconContainer}>
+              <Feather name="users" size={20} color="#FCA311" />
+            </View>
+            <Typography style={styles.sectionTitle}>
+              Assigned Workers ({assignees.length})
             </Typography>
-          )}
+          </View>
+          <View style={styles.sectionContent}>
+            {assignees.length > 0 ? (
+              assignees.map((assignee: any, index: number) => (
+                <View key={index} style={styles.assigneeCard}>
+                  <View style={styles.assigneeHeader}>
+                    <View style={styles.assigneeAvatar}>
+                      <Typography style={styles.assigneeAvatarText}>
+                        {assignee.first_name?.charAt(0)?.toUpperCase() || 'U'}
+                      </Typography>
+                    </View>
+                    <View style={styles.assigneeInfo}>
+                      <Typography style={styles.assigneeName}>
+                        {assignee.first_name} {assignee.last_name}
+                      </Typography>
+                      {assignee.email && (
+                        <Typography style={styles.assigneeEmail}>{assignee.email}</Typography>
+                      )}
+                    </View>
+                  </View>
+                </View>
+              ))
+            ) : (
+              <View style={styles.emptyAssignees}>
+                <Feather name="user-x" size={32} color="#D1D5DB" />
+                <Typography style={styles.noAssignees}>
+                  No workers assigned yet
+                </Typography>
+              </View>
+            )}
+          </View>
         </View>
 
         {/* Assignments Details */}
         {assignments && assignments.length > 0 && (
-          <View style={styles.section}>
-            <Typography style={styles.sectionTitle}>Assignment Details</Typography>
-            {assignments.map((assignment: any) => (
-              <View key={assignment._id} style={styles.assignmentCard}>
-                <InfoRow
-                  label="Worker"
-                  value={`${assignment.workerId.first_name} ${assignment.workerId.last_name}`}
-                />
-                {assignment.checkInTime && (
-                  <InfoRow
-                    label="Check In"
-                    value={formatDate(assignment.checkInTime)}
-                  />
-                )}
-                {assignment.checkOutTime && (
-                  <InfoRow
-                    label="Check Out"
-                    value={formatDate(assignment.checkOutTime)}
-                  />
-                )}
-                {assignment.hoursWorked !== undefined && (
-                  <InfoRow
-                    label="Hours Worked"
-                    value={`${assignment.hoursWorked} hours`}
-                  />
-                )}
-                {assignment.rating && (
-                  <InfoRow label="Rating" value={`${assignment.rating}/5`} />
-                )}
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="clipboard" size={20} color="#FCA311" />
               </View>
-            ))}
+              <Typography style={styles.sectionTitle}>Assignment Details</Typography>
+            </View>
+            <View style={styles.sectionContent}>
+              {assignments.map((assignment: any) => (
+                <View key={assignment._id} style={styles.assignmentCard}>
+                  <InfoRow
+                    label="Worker"
+                    value={`${assignment.workerId?.first_name || ''} ${assignment.workerId?.last_name || ''}`.trim() || 'N/A'}
+                  />
+                  {assignment.checkInTime && (
+                    <InfoRow
+                      label="Check In"
+                      value={formatDate(assignment.checkInTime)}
+                    />
+                  )}
+                  {assignment.checkOutTime && (
+                    <InfoRow
+                      label="Check Out"
+                      value={formatDate(assignment.checkOutTime)}
+                    />
+                  )}
+                  {assignment.hoursWorked !== undefined && (
+                    <InfoRow
+                      label="Hours Worked"
+                      value={`${assignment.hoursWorked} hours`}
+                    />
+                  )}
+                  {assignment.rating && (
+                    <InfoRow label="Rating" value={`${assignment.rating}/5`} />
+                  )}
+                </View>
+              ))}
+            </View>
           </View>
         )}
+
+        {/* Action Buttons */}
+        <View style={styles.actionsContainer}>
+          {canEdit && (
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={handleEdit}
+              activeOpacity={0.8}
+              disabled={isUpdating}>
+              {isUpdating ? (
+                <ActivityIndicator size="small" color="#FCA311" />
+              ) : (
+                <>
+                  <Feather name="edit-2" size={18} color="#FCA311" />
+                  <Typography style={styles.editButtonText}>Edit Shift</Typography>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+          {canCancel && (
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={handleCancel}
+              activeOpacity={0.8}
+              disabled={isUpdating}>
+              {isUpdating ? (
+                <ActivityIndicator size="small" color="#EF4444" />
+              ) : (
+                <>
+                  <Feather name="x-circle" size={18} color="#EF4444" />
+                  <Typography style={styles.cancelButtonText}>Cancel Shift</Typography>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+          {canMarkCompleted && (
+            <TouchableOpacity
+              style={styles.completeButton}
+              onPress={handleMarkCompleted}
+              activeOpacity={0.8}
+              disabled={isUpdating}>
+              {isUpdating ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <>
+                  <Feather name="check-circle" size={18} color="#fff" />
+                  <Typography style={styles.completeButtonText}>Mark as Completed</Typography>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
     </ScrollView>
   );
 };
 
-const InfoRow: React.FC<{label: string; value: string}> = ({label, value}) => (
-  <View style={styles.infoRow}>
-    <Typography style={styles.label}>{label}:</Typography>
-    <Typography style={styles.value}>{value}</Typography>
-  </View>
-);
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#F9FAFB',
+  },
+  scrollContent: {
+    paddingBottom: 32,
   },
   centerContainer: {
     flex: 1,
@@ -204,107 +374,244 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   content: {
-    padding: 16,
+    padding: Dimensions.get('window').width < 375 ? 12 : 16,
   },
-  header: {
+  headerCard: {
     backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
+    padding: 20,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     shadowColor: '#000',
     shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
     elevation: 3,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  shiftIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  titleContainer: {
+    flex: 1,
   },
   title: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#15443F',
-    marginBottom: 12,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
+    lineHeight: 32,
+  },
+  shiftId: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '400',
   },
   statusBadge: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 20,
   },
   statusText: {
-    color: '#fff',
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
+    textTransform: 'capitalize',
   },
-  section: {
+  sectionCard: {
     backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
+    padding: 20,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  sectionIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#15443F',
-    marginBottom: 12,
+    fontWeight: '700',
+    color: '#111827',
+    letterSpacing: 0.3,
   },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    flexWrap: 'wrap',
-  },
-  label: {
-    fontSize: 14,
-    color: '#666',
-    fontWeight: '500',
-    flex: 1,
-  },
-  value: {
-    fontSize: 14,
-    color: '#333',
-    fontWeight: '400',
-    flex: 1,
-    textAlign: 'right',
+  sectionContent: {
+    paddingTop: 4,
   },
   notesContainer: {
-    marginTop: 8,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  notesLabel: {
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '500',
+    marginBottom: 8,
   },
   notes: {
-    fontSize: 14,
-    color: '#333',
-    lineHeight: 20,
-    marginTop: 4,
+    fontSize: 15,
+    color: '#374151',
+    lineHeight: 24,
+    fontWeight: '400',
   },
   assigneeCard: {
-    backgroundColor: '#F5F5F5',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 8,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  assigneeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  assigneeAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FCA311',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  assigneeAvatarText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  assigneeInfo: {
+    flex: 1,
   },
   assigneeName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: '#111827',
+    marginBottom: 4,
   },
   assigneeEmail: {
     fontSize: 14,
-    color: '#666',
-    marginTop: 4,
+    color: '#6B7280',
+    fontWeight: '400',
+  },
+  emptyAssignees: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 32,
   },
   noAssignees: {
     fontSize: 14,
-    color: '#999',
-    fontStyle: 'italic',
+    color: '#9CA3AF',
+    marginTop: 12,
+    fontWeight: '500',
   },
   assignmentCard: {
-    backgroundColor: '#F5F5F5',
-    padding: 12,
-    borderRadius: 8,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
     marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  actionsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    marginRight: 12,
+    marginBottom: 12,
+    borderWidth: 1.5,
+    borderColor: '#FCA311',
+    minWidth: 140,
+  },
+  editButtonText: {
+    color: '#FCA311',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  cancelButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    marginRight: 12,
+    marginBottom: 12,
+    borderWidth: 1.5,
+    borderColor: '#EF4444',
+    minWidth: 140,
+  },
+  cancelButtonText: {
+    color: '#EF4444',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  completeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#10B981',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    marginBottom: 12,
+    shadowColor: '#10B981',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+    minWidth: 180,
+  },
+  completeButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
   },
 });
 

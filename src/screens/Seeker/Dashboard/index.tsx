@@ -1,49 +1,35 @@
-import React, {useRef, useState, useEffect} from 'react';
+import React, {useState, useEffect} from 'react';
 import {
   StyleSheet,
   View,
   TouchableOpacity,
-  Image,
-  Pressable,
-  Modal,
   TextInput,
   FlatList,
   ScrollView,
-  findNodeHandle,
-  UIManager,
   Dimensions,
-  Alert,
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import Typography from '@/components/ui/Typography';
-import CommonCard from '@/components/ui/CommonCard';
 import Feather from 'react-native-vector-icons/Feather';
-import CustomButton from '@/components/ui/CustomButton';
-import SetupCard from './components/SetupCard';
 import SeekerHeaderWrapper from '@/components/wrapper/SeekerHeaderWrapper';
 import {
   useGetSeekerDashboardStatsQuery,
   useGetSeekerRecommendedGigsQuery,
-  useGetSeekerApplicationsQuery,
 } from '@/services/dashboard.service';
 import {useGetSeekerShiftsQuery} from '@/services/shifts.service';
 import {RecommendedGig} from '@/types/dashboard';
-import {formatDate} from '@/utils/functions';
 import {RootStackParamList} from '@/utils/intefaces';
 import {NavigationProp} from '@react-navigation/native';
+import {formatDate} from '@/utils/functions';
+import SetupCard from './components/SetupCard';
 
 const DashboardScreen = () => {
-  const screenWidth = Dimensions.get('window').width;
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [selectedTimeframe, setSelectedTimeframe] = useState('All-time');
-  const timeframeRef = useRef(null);
-  const [dropdownPosition, setDropdownPosition] = useState({x: 0, y: 0});
-  const timeframes = ['All-time', 'This Week', 'This Month', 'Custom'];
-  const [activeTab, setActiveTab] = useState('Find Gig');
   const [search, setSearch] = useState('');
+  const screenWidth = Dimensions.get('window').width;
+  const isSmallScreen = screenWidth < 375;
 
   // API Hooks
   const {data: stats, isLoading: isLoadingStats, refetch: refetchStats} =
@@ -55,13 +41,7 @@ const DashboardScreen = () => {
   } = useGetSeekerRecommendedGigsQuery({
     page: 1,
     limit: 5,
-    timeframe: selectedTimeframe === 'All-time' ? undefined : selectedTimeframe.toLowerCase(),
   });
-  const {
-    data: applications,
-    isLoading: isLoadingApplications,
-    refetch: refetchApplications,
-  } = useGetSeekerApplicationsQuery({page: 1, limit: 5});
   const {
     data: upcomingShifts,
     isLoading: isLoadingShifts,
@@ -72,38 +52,131 @@ const DashboardScreen = () => {
     limit: 5,
   });
 
-  const handleSelectTimeframe = (value: string) => {
-    setSelectedTimeframe(value);
-    setShowDropdown(false);
-    // Refetch with new timeframe
-    refetchGigs();
-  };
-
   const handleRefresh = () => {
     refetchStats();
     refetchGigs();
-    refetchApplications();
     refetchShifts();
   };
 
-  const isLoading =
-    isLoadingStats || isLoadingGigs || isLoadingApplications || isLoadingShifts;
+  const isLoading = isLoadingStats || isLoadingGigs || isLoadingShifts;
 
   // Filter recommended gigs by search
   const filteredGigs = (recommendedGigs?.gigs || []).filter((gig: RecommendedGig) =>
-    gig.jobTitle.toLowerCase().includes(search.toLowerCase()) ||
+    gig.jobTitle?.toLowerCase().includes(search.toLowerCase()) ||
     gig.jobDescription?.toLowerCase().includes(search.toLowerCase()) ||
-    gig.jobWorkLocation.toLowerCase().includes(search.toLowerCase()),
+    gig.jobWorkLocation?.toLowerCase().includes(search.toLowerCase()),
   );
 
+  const renderGigCard = ({item}: {item: RecommendedGig}) => (
+    <TouchableOpacity
+      style={styles.gigCard}
+      onPress={() => {
+        navigation.navigate('SeekerJobDetails', {jobId: item._id});
+      }}
+      activeOpacity={0.8}>
+      <View style={styles.gigHeader}>
+        <View style={styles.gigIconContainer}>
+          <Feather name="briefcase" size={20} color="#FCA311" />
+        </View>
+        <View style={styles.gigTitleContainer}>
+          <Typography style={styles.gigTitle} numberOfLines={2}>
+            {item.jobTitle || 'N/A'}
+          </Typography>
+          {item.matchScore && (
+            <View style={styles.matchBadge}>
+              <Typography style={styles.matchText}>
+                {item.matchScore}% Match
+              </Typography>
+            </View>
+          )}
+        </View>
+      </View>
+
+      <Typography style={styles.gigDescription} numberOfLines={2}>
+        {item.jobDescription}
+      </Typography>
+
+      <View style={styles.gigDetails}>
+        <View style={styles.gigDetailRow}>
+          <Feather name="map-pin" size={14} color="#6B7280" />
+          <Typography style={styles.gigDetailText}>
+            {item.jobWorkLocation}
+          </Typography>
+        </View>
+        <View style={styles.gigDetailRow}>
+          <Feather name="dollar-sign" size={14} color="#6B7280" />
+          <Typography style={styles.gigDetailText}>
+            ${item.jobAmount?.toLocaleString() || 0}{' '}
+            {item.jobPaymentType === 'hourly' ? '/hr' : ''}
+          </Typography>
+        </View>
+      </View>
+
+      {item.jobRequiredSkills && item.jobRequiredSkills.length > 0 && (
+        <View style={styles.skillsContainer}>
+          {item.jobRequiredSkills.slice(0, 3).map((skill, index) => (
+            <View key={index} style={styles.skillTag}>
+              <Typography style={styles.skillText}>{skill}</Typography>
+            </View>
+          ))}
+          {item.jobRequiredSkills.length > 3 && (
+            <Typography style={styles.moreSkillsText}>
+              +{item.jobRequiredSkills.length - 3} more
+            </Typography>
+          )}
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+
+  const renderShiftCard = (shift: any) => (
+    <TouchableOpacity
+      key={shift._id}
+      style={styles.shiftCard}
+      onPress={() => {
+        navigation.navigate('SeekerShiftDetails', {shiftId: shift._id});
+      }}
+      activeOpacity={0.8}>
+      <View style={styles.shiftHeader}>
+        <View style={styles.shiftIconContainer}>
+          <Feather name="clock" size={20} color="#FCA311" />
+        </View>
+        <View style={styles.shiftContent}>
+          <Typography style={styles.shiftJobTitle} numberOfLines={2}>
+            {shift.jobId?.jobTitle || 'N/A'}
+          </Typography>
+          <View style={styles.shiftDetails}>
+            <View style={styles.shiftDetailRow}>
+              <Feather name="calendar" size={14} color="#6B7280" />
+              <Typography style={styles.shiftDetailText}>
+                {formatDate(shift.startDate)} • {shift.startTime} - {shift.endTime}
+              </Typography>
+            </View>
+            {shift.jobId?.jobWorkLocation && (
+              <View style={styles.shiftDetailRow}>
+                <Feather name="map-pin" size={14} color="#6B7280" />
+                <Typography style={styles.shiftDetailText} numberOfLines={1}>
+                  {shift.jobId.jobWorkLocation}
+                </Typography>
+              </View>
+            )}
+          </View>
+        </View>
+        <View style={styles.shiftPayContainer}>
+          <Typography style={styles.shiftPayText}>
+            ${shift.jobId?.jobAmount || 0}/{shift.jobId?.jobPaymentType || 'hr'}
+          </Typography>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
 
   return (
     <SeekerHeaderWrapper
       headerTitle="Dashboard"
-      leftIconSource={require("@/assets/images/dashboard.png")}
-    >
+      leftIconSource={require('@/assets/images/dashboard.png')}>
       <ScrollView
-        style={{flex: 1}}
+        style={styles.container}
         refreshControl={
           <RefreshControl
             refreshing={isLoading}
@@ -112,133 +185,193 @@ const DashboardScreen = () => {
             tintColor="#FCA311"
           />
         }
-        showsVerticalScrollIndicator={false}>
-        <View style={{padding: 5}}>
-          <Typography style={styles._sCardQuickText}>
-            Hi, {stats?.setupProgress?.steps?.[0]?.completed ? 'User' : 'Welcome'}
-          </Typography>
-          <View style={styles._sCardMainContainer}>
-            {/* Active Jobs Card */}
-            <View style={styles._sIconJobStyle}>
-              <View style={{paddingHorizontal: 10, marginTop: 10}}>
-                <View style={styles._sJobWallet}>
-                  <Image
-                    resizeMode="contain"
-                    source={require('@/assets/images/wallet.png')}
-                    style={styles.cardImgStyle}
-                  />
-                </View>
-                <Typography style={{color: '#676767'}}>Active Jobs</Typography>
-                <Typography
-                  style={{
-                    fontSize: 22,
-                    fontWeight: '500',
-                  }}>
-                  {stats?.activeJobs ?? 0}
-                </Typography>
-              </View>
-              <CustomButton
-                title="Find Jobs"
-                backgroundColor="#EEF3FF"
-                textColor="#3371EB"
-                width={'98%'}
-                containerStyle={{
-                  marginTop: 15,
-                  marginBottom: 0,
-                  alignSelf: 'center',
-                }}
-                onPress={() => {
-                  // Navigate to jobs screen
-                  navigation.navigate('Tabs', {screen: 'Jobs'});
-                }}
-              />
-            </View>
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}>
+        <View style={styles.content}>
+          {/* Welcome Section */}
+          <View style={styles.welcomeSection}>
+            <Typography style={styles.welcomeText}>
+              Hi, {stats?.setupProgress?.steps?.[0]?.completed ? 'Welcome Back!' : 'Welcome!'}
+            </Typography>
+            <Typography style={styles.welcomeSubtext}>
+              Here's your quick summary
+            </Typography>
+          </View>
 
-            {/* Total Applications Card */}
-            <View style={styles._sIconJobStyle}>
-              <View style={{paddingHorizontal: 10, marginTop: 10}}>
-                <View style={[styles._sJobWallet, {backgroundColor: '#EBFFE8'}]}>
-                  <Image
-                    resizeMode="contain"
-                    source={require('@/assets/images/greenBag.png')}
-                    style={styles.cardImgStyle}
-                  />
-                </View>
-                <Typography style={{color: '#676767'}}>
-                  Total Applications
-                </Typography>
-                <Typography style={{fontSize: 22}}>
-                  {stats?.totalApplications ?? 0}
-                </Typography>
+          {/* Quick Summary Cards */}
+          <View style={styles.statsContainer}>
+            <TouchableOpacity
+              style={styles.statCard}
+              onPress={() => navigation.navigate('Tabs', {screen: 'Jobs'})}
+              activeOpacity={0.8}>
+              <View style={[styles.statIconContainer, styles.statIconBlue]}>
+                <Feather name="briefcase" size={24} color="#FCA311" />
               </View>
+              <Typography style={styles.statLabel}>Active Jobs</Typography>
+              <Typography style={styles.statValue}>
+                {stats?.activeJobs ?? 0}
+              </Typography>
+              <TouchableOpacity
+                style={styles.statButton}
+                onPress={() => navigation.navigate('Tabs', {screen: 'Jobs'})}
+                activeOpacity={0.7}>
+                <Typography style={styles.statButtonText}>Find Jobs</Typography>
+              </TouchableOpacity>
+            </TouchableOpacity>
 
-              <CustomButton
-                title="View Applications"
-                backgroundColor="#EEF3FF"
-                textColor="#3371EB"
-                width={'98%'}
-                containerStyle={{
-                  marginTop: 15,
-                  marginBottom: 0,
-                  alignSelf: 'center',
-                }}
+            <TouchableOpacity
+              style={styles.statCard}
+              onPress={() => navigation.navigate('Tabs', {screen: 'Application'})}
+              activeOpacity={0.8}>
+              <View style={[styles.statIconContainer, styles.statIconGreen]}>
+                <Feather name="file-text" size={24} color="#10B981" />
+              </View>
+              <Typography style={styles.statLabel}>My Applications</Typography>
+              <Typography style={styles.statValue}>
+                {stats?.totalApplications ?? 0}
+              </Typography>
+              <TouchableOpacity
+                style={[styles.statButton, styles.statButtonGreen]}
+                onPress={() => navigation.navigate('Tabs', {screen: 'Application'})}
+                activeOpacity={0.7}>
+                <Typography style={[styles.statButtonText, styles.statButtonTextGreen]}>
+                  View Applications
+                </Typography>
+              </TouchableOpacity>
+            </TouchableOpacity>
+          </View>
+
+          {/* Quick Actions */}
+          <View style={styles.quickActionsSection}>
+            <Typography style={styles.quickActionsTitle}>Quick Actions</Typography>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.quickActionsScrollContent}
+              style={styles.quickActionsScrollView}>
+              <TouchableOpacity
+                style={styles.quickActionCard}
+                onPress={() => navigation.navigate('Tabs', {screen: 'Jobs'})}
+                activeOpacity={0.8}>
+                <View style={[styles.quickActionIconContainer, styles.quickActionIconBlue]}>
+                  <Feather name="briefcase" size={18} color="#FCA311" />
+                </View>
+                <Typography style={styles.quickActionLabel} numberOfLines={2}>Find Jobs</Typography>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.quickActionCard}
+                onPress={() => navigation.navigate('Tabs', {screen: 'ShiftManagement'})}
+                activeOpacity={0.8}>
+                <View style={[styles.quickActionIconContainer, styles.quickActionIconOrange]}>
+                  <Feather name="clock" size={18} color="#FCA311" />
+                </View>
+                <Typography style={styles.quickActionLabel} numberOfLines={2}>My Shifts</Typography>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.quickActionCard}
+                onPress={() => navigation.navigate('Tabs', {screen: 'SeekerEarning'})}
+                activeOpacity={0.8}>
+                <View style={[styles.quickActionIconContainer, styles.quickActionIconGreen]}>
+                  <Feather name="dollar-sign" size={18} color="#10B981" />
+                </View>
+                <Typography style={styles.quickActionLabel} numberOfLines={2}>Earnings</Typography>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.quickActionCard}
+                onPress={() => navigation.navigate('SavedSearches')}
+                activeOpacity={0.8}>
+                <View style={[styles.quickActionIconContainer, styles.quickActionIconPurple]}>
+                  <Feather name="bookmark" size={18} color="#8B5CF6" />
+                </View>
+                <Typography style={styles.quickActionLabel} numberOfLines={2}>Saved Searches</Typography>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.quickActionCard}
                 onPress={() => {
-                  // Navigate to applications
-                  setActiveTab('Application');
+                  const parent = navigation.getParent();
+                  if (parent?.getState()?.type === 'tab') {
+                    parent.navigate('Profile');
+                  } else {
+                    navigation.navigate('ProfileScreen');
+                  }
                 }}
-              />
-            </View>
+                activeOpacity={0.8}>
+                <View style={[styles.quickActionIconContainer, styles.quickActionIconGray]}>
+                  <Feather name="user" size={18} color="#6B7280" />
+                </View>
+                <Typography style={styles.quickActionLabel} numberOfLines={2}>Profile</Typography>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.quickActionCard, styles.quickActionCardLast]}
+                onPress={() => navigation.navigate('Tabs', {screen: 'Application'})}
+                activeOpacity={0.8}>
+                <View style={[styles.quickActionIconContainer, styles.quickActionIconTeal]}>
+                  <Feather name="file-text" size={18} color="#14B8A6" />
+                </View>
+                <Typography style={styles.quickActionLabel} numberOfLines={2}>Applications</Typography>
+              </TouchableOpacity>
+            </ScrollView>
           </View>
 
           {/* Earnings Section */}
           {stats?.earnings && (
-            <>
-              <View style={[styles._sCardCommonStyle]}>
-                <Typography style={[styles._sCardHeadingText, {}]}>
-                  Earnings
-                </Typography>
-                <Typography style={styles._sCardManPaymentText}>See All</Typography>
+            <View style={styles.earningsSection}>
+              <View style={styles.sectionHeader}>
+                <Typography style={styles.sectionTitle}>Earnings</Typography>
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('Tabs', {screen: 'SeekerEarning'})}
+                  activeOpacity={0.7}>
+                  <Typography style={styles.seeAllText}>View All →</Typography>
+                </TouchableOpacity>
               </View>
-              <FlatList
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles._sScrollContainer}
-                data={[
-                  {
-                    id: '1',
-                    title: 'Total Earnings',
-                    value: stats.earnings.totalExpenditure?.toLocaleString() || '0',
-                  },
-                  {
-                    id: '2',
-                    title: 'Processed',
-                    value: stats.earnings.processed?.toLocaleString() || '0',
-                  },
-                  {
-                    id: '3',
-                    title: 'Pending',
-                    value: stats.earnings.pending?.toLocaleString() || '0',
-                  },
-                ]}
-                keyExtractor={item => item.id}
-                renderItem={({item}) => (
-                  <CommonCard
-                    title={item.title}
-                    value={item.value}
-                    cardStyle={styles._sPaymentCard}
-                  />
-                )}
-              />
-            </>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Tabs', {screen: 'SeekerEarning'})}
+                activeOpacity={0.8}>
+                <View style={styles.earningsCards}>
+                  <View style={styles.earningsCard}>
+                    <View style={[styles.earningsIconContainer, styles.earningsIconPurple]}>
+                      <Feather name="dollar-sign" size={20} color="#8B5CF6" />
+                    </View>
+                    <Typography style={styles.earningsLabel}>Total Earnings</Typography>
+                    <Typography style={styles.earningsValue}>
+                      ${stats.earnings.totalExpenditure?.toLocaleString() || '0'}
+                    </Typography>
+                  </View>
+                  <View style={styles.earningsCard}>
+                    <View style={[styles.earningsIconContainer, styles.earningsIconGreen]}>
+                      <Feather name="check-circle" size={20} color="#10B981" />
+                    </View>
+                    <Typography style={styles.earningsLabel}>Processed</Typography>
+                    <Typography style={styles.earningsValue}>
+                      ${stats.earnings.processed?.toLocaleString() || '0'}
+                    </Typography>
+                  </View>
+                  <View style={styles.earningsCard}>
+                    <View style={[styles.earningsIconContainer, styles.earningsIconOrange]}>
+                      <Feather name="clock" size={20} color="#FCA311" />
+                    </View>
+                    <Typography style={styles.earningsLabel}>Pending</Typography>
+                    <Typography style={styles.earningsValue}>
+                      ${stats.earnings.pending?.toLocaleString() || '0'}
+                    </Typography>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            </View>
           )}
 
           {/* Setup Progress */}
           {stats?.setupProgress && (
-            <View style={styles.setupProgressCard}>
-              <Typography style={styles._sCardHeadingText}>
-                Profile Setup Progress
-              </Typography>
-              <View style={styles.progressBarContainer}>
+            <View style={styles.setupCard}>
+              <View style={styles.setupHeader}>
+                <Typography style={styles.setupTitle}>Profile Setup Progress</Typography>
+              </View>
+              <View style={styles.progressContainer}>
                 <View style={styles.progressBarBackground}>
                   <View
                     style={[
@@ -261,394 +394,275 @@ const DashboardScreen = () => {
             </View>
           )}
 
-        {/*Tabs */}
-        <Typography style={[styles._sCardHeadingText, { marginVertical: 0, marginBottom: 15 }]}>
-          Quick access
-        </Typography>
-
-        <View style={styles.tabsRow}>
-          {['Find Gig', 'Application', 'Earning', 'My Shift'].map(tab => (
-            <TouchableOpacity
-              key={tab}
-              onPress={() => setActiveTab(tab)}
-              style={[
-                styles.tabButton,
-                activeTab === tab && styles.activeTabButton,
-              ]}>
-              <Typography
-                style={[
-                  styles.tabText,
-                  activeTab === tab && styles.activeTabText,
-                ]}>
-                {tab}
-              </Typography>
-            </TouchableOpacity>
-          ))}
-        </View>
-        {/* Complete Your Setup */}
-        {activeTab === 'Find Gig' && (
-          <View style={{ paddingHorizontal: 16 }}>
+          {/* Setup Card */}
+          <View style={styles.setupSection}>
             <SetupCard />
           </View>
-        )}
 
           {/* Recommended Gigs Section */}
-          <View style={[styles._sCardCommonStyle, {marginTop: 10}]}>
-            <Typography
-              style={[styles._sCardHeadingText, {marginVertical: 10}]}>
-              Recommended Gigs
-            </Typography>
-            <TouchableOpacity
-              ref={timeframeRef}
-              onPress={() => {
-                const handle = findNodeHandle(timeframeRef.current);
-                if (handle) {
-                  UIManager.measure(
-                    handle,
-                    (x, y, width, height, pageX, pageY) => {
-                      const dropdownWidth = 150;
-                      const padding = 10;
-                      let left = pageX;
-                      if (pageX + dropdownWidth + padding > screenWidth) {
-                        left = screenWidth - dropdownWidth - padding;
-                      }
-                      setDropdownPosition({x: left, y: pageY + height - 10});
-                      setShowDropdown(true);
-                    },
-                  );
-                }
-              }}>
-              <Typography style={styles._sCardManPaymentText}>
-                Timeframe: {selectedTimeframe}
-              </Typography>
-            </TouchableOpacity>
-          </View>
-
-          {/* Search Input */}
-          <View style={styles.searchContainer}>
-            <TextInput
-              placeholder="Search jobs..."
-              style={styles.searchInput}
-              placeholderTextColor="#A9A9A9"
-              value={search}
-              onChangeText={setSearch}
-            />
-            <Feather name="search" size={20} color="#A9A9A9" />
-          </View>
-
-          {/* Recommended Gigs List */}
-          {isLoadingGigs ? (
-            <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color="#FCA311" />
+          <View style={styles.gigsSection}>
+            <View style={styles.sectionHeader}>
+              <Typography style={styles.sectionTitle}>Recommended for You</Typography>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Tabs', {screen: 'Jobs'})}
+                activeOpacity={0.7}>
+                <Typography style={styles.seeAllText}>View All →</Typography>
+              </TouchableOpacity>
             </View>
-          ) : filteredGigs.length > 0 ? (
-            <FlatList
-              data={filteredGigs}
-              keyExtractor={item => item._id}
-              renderItem={({item}) => (
+
+            {/* Search Input */}
+            <View style={styles.searchContainer}>
+              <View style={styles.searchIconContainer}>
+                <Feather name="search" size={18} color="#9CA3AF" />
+              </View>
+              <TextInput
+                placeholder="Search jobs..."
+                style={styles.searchInput}
+                placeholderTextColor="#9CA3AF"
+                value={search}
+                onChangeText={setSearch}
+              />
+              {search.trim() !== '' && (
                 <TouchableOpacity
-                  style={styles.gigCard}
-                  onPress={() => {
-                    navigation.navigate('SeekerJobDetails', {jobId: item._id});
-                  }}
+                  onPress={() => setSearch('')}
+                  style={styles.clearButton}
                   activeOpacity={0.7}>
-                  <View style={styles.gigHeader}>
-                    <Typography style={styles.gigTitle}>
-                      {item.jobTitle}
-                    </Typography>
-                    {item.matchScore && (
-                      <View style={styles.matchBadge}>
-                        <Typography style={styles.matchText}>
-                          {item.matchScore}% Match
-                        </Typography>
-                      </View>
-                    )}
-                  </View>
-                  <Typography style={styles.gigDescription} numberOfLines={2}>
-                    {item.jobDescription}
-                  </Typography>
-                  <View style={styles.gigDetails}>
-                    <View style={styles.gigDetailRow}>
-                      <Feather name="map-pin" size={14} color="#666" />
-                      <Typography style={styles.gigDetailText}>
-                        {item.jobWorkLocation}
-                      </Typography>
-                    </View>
-                    <View style={styles.gigDetailRow}>
-                      <Feather name="dollar-sign" size={14} color="#666" />
-                      <Typography style={styles.gigDetailText}>
-                        ${item.jobAmount.toLocaleString()}{' '}
-                        {item.jobPaymentType === 'hourly' ? '/hr' : ''}
-                      </Typography>
-                    </View>
-                  </View>
-                  {item.jobRequiredSkills && item.jobRequiredSkills.length > 0 && (
-                    <View style={styles.skillsContainer}>
-                      {item.jobRequiredSkills.slice(0, 3).map((skill, index) => (
-                        <View key={index} style={styles.skillTag}>
-                          <Typography style={styles.skillText}>{skill}</Typography>
-                        </View>
-                      ))}
-                      {item.jobRequiredSkills.length > 3 && (
-                        <Typography style={styles.moreSkillsText}>
-                          +{item.jobRequiredSkills.length - 3} more
-                        </Typography>
-                      )}
-                    </View>
-                  )}
+                  <Feather name="x" size={18} color="#9CA3AF" />
                 </TouchableOpacity>
               )}
-              ListEmptyComponent={
-                <Typography style={styles.emptyText}>
-                  {search
-                    ? 'No matching jobs found'
-                    : 'No recommended gigs available'}
-                </Typography>
-              }
-              scrollEnabled={false}
-            />
-          ) : (
-            <View style={styles.emptyContainer}>
-              <Typography style={styles.emptyText}>
-                No recommended gigs available
-              </Typography>
             </View>
-          )}
+
+            {/* Gigs List */}
+            {isLoadingGigs ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color="#FCA311" />
+              </View>
+            ) : filteredGigs.length > 0 ? (
+              <FlatList
+                data={filteredGigs}
+                keyExtractor={item => item._id}
+                renderItem={renderGigCard}
+                scrollEnabled={false}
+                ListEmptyComponent={
+                  <View style={styles.emptyContainer}>
+                    <Feather name="briefcase" size={64} color="#D1D5DB" />
+                    <Typography style={styles.emptyText}>
+                      {search
+                        ? 'No matching jobs found'
+                        : 'No recommended gigs available'}
+                    </Typography>
+                  </View>
+                }
+              />
+            ) : (
+              <View style={styles.emptyContainer}>
+                <Feather name="briefcase" size={64} color="#D1D5DB" />
+                <Typography style={styles.emptyText}>
+                  No recommended gigs available
+                </Typography>
+              </View>
+            )}
+          </View>
 
           {/* Upcoming Shifts */}
           {upcomingShifts?.shifts && upcomingShifts.shifts.length > 0 && (
-            <View style={styles.section}>
-              <Typography style={styles._sCardHeadingText}>
-                Upcoming Shifts
-              </Typography>
-              {upcomingShifts.shifts.slice(0, 3).map((shift: any) => (
+            <View style={styles.shiftsSection}>
+              <View style={styles.sectionHeader}>
+                <Typography style={styles.sectionTitle}>Upcoming Shifts</Typography>
                 <TouchableOpacity
-                  key={shift._id}
-                  style={styles.shiftCard}
-                  onPress={() => {
-                    // Navigate to shift details
-                    navigation.navigate('Tabs', {
-                      screen: 'ShiftManagement',
-                      params: {shiftId: shift.shiftId},
-                    });
-                  }}
+                  onPress={() => navigation.navigate('Tabs', {screen: 'ShiftManagement'})}
                   activeOpacity={0.7}>
-                  <Typography style={styles.shiftJobTitle}>
-                    {shift.jobId.jobTitle}
-                  </Typography>
-                  <Typography style={styles.shiftDate}>
-                    {formatDate(shift.startDate)} - {shift.startTime} to{' '}
-                    {shift.endTime}
-                  </Typography>
-                  <Typography style={styles.shiftLocation}>
-                    {shift.jobId.jobWorkLocation}
-                  </Typography>
+                  <Typography style={styles.seeAllText}>View All →</Typography>
                 </TouchableOpacity>
-              ))}
+              </View>
+              {upcomingShifts.shifts.slice(0, 3).map(renderShiftCard)}
             </View>
           )}
         </View>
-        <View style={{height: 100}} />
       </ScrollView>
-
-      {/* --- Dropdown Modal --- */}
-      <Modal visible={showDropdown} transparent animationType="fade">
-        <Pressable style={{flex: 1}} onPress={() => setShowDropdown(false)}>
-          <View
-            style={[
-              styles.dropdownContainer,
-              {
-                position: 'absolute',
-                top: dropdownPosition.y,
-                left: dropdownPosition.x,
-              },
-            ]}>
-            {timeframes.map((item, index) => (
-              <TouchableOpacity
-                key={index}
-                onPress={() => handleSelectTimeframe(item)}>
-                <Typography style={styles.dropdownItem}>{item}</Typography>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
     </SeekerHeaderWrapper>
   );
 };
 
 const styles = StyleSheet.create({
-  cardImgStyle: {
-    height: 22,
-    width: 22,
-    resizeMode: 'contain',
+  container: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
   },
-  _sCardQuickText: {
-    color: '#FCA311',
-    fontSize: 20,
-    fontWeight: '600',
+  scrollContent: {
+    paddingBottom: 32,
   },
-  _sCardMainContainer: {
+  content: {
+    padding: Dimensions.get('window').width < 375 ? 12 : 16,
+  },
+  welcomeSection: {
+    marginBottom: 20,
+  },
+  welcomeText: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  welcomeSubtext: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '400',
+  },
+  statsContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
+    marginBottom: 20,
+    gap: 12,
   },
-  _sIconJobStyle: {
-    borderWidth: 1.5,
-    borderColor: '#E8E8E8',
-    padding: 5,
-    borderRadius: 10,
-    width: '48%',
+  statCard: {
+    flex: 1,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
   },
-  _sJobWallet: {
-    backgroundColor: '#EEF3FF',
-    height: 40,
-    width: 40,
+  statIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 2,
-  },
-
-  _sCardHeadingText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#333333',
-    marginTop: 15
-  },
-  _sCardManPaymentText: {
-    color: '#3371EB',
-    textDecorationLine: 'underline',
-  },
-  _sCardCommonStyle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  _sScrollContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  _sPaymentCard: {
-    width: 160,
-  },
-  dropdownContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    width: 150,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-  },
-  dropdownItem: {
-    paddingVertical: 10,
-    color: '#15443F',
-    fontSize: 16,
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E8E8E8',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    marginVertical: 15,
-  },
-  searchInput: {
-    flex: 1,
-    height: 42,
-    fontSize: 14,
-    color: '#000',
-  },
-  userCard: {
-    borderWidth: 1,
-    borderColor: '#E8E8E8',
-    borderRadius: 8,
-    padding: 12,
     marginBottom: 12,
-    backgroundColor: '#FAFBFF',
   },
-  userRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  statIconBlue: {
+    backgroundColor: '#FFF7E6',
+  },
+  statIconGreen: {
+    backgroundColor: '#ECFDF5',
+  },
+  statLabel: {
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '500',
     marginBottom: 8,
   },
-
-  userIcon: {
-    backgroundColor: '#DBDBDB',
-    borderRadius: 2,
-    padding: 16,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
+  statValue: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 12,
   },
-
-  userName: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#1C1C1C',
-    marginLeft: 15
+  statButton: {
+    backgroundColor: '#FFF7E6',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    alignItems: 'center',
   },
-  userDetails: {
-    fontSize: 13,
-    color: '#666',
+  statButtonGreen: {
+    backgroundColor: '#ECFDF5',
   },
-
-  tabsRow: {
+  statButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#D97706',
+  },
+  statButtonTextGreen: {
+    color: '#059669',
+  },
+  earningsSection: {
+    marginBottom: 20,
+  },
+  sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 15,
-  },
-  tabButton: {
-    paddingVertical: 4,
-    paddingHorizontal: 15,
-    borderRadius: 5,
-    borderWidth: 1,
-    borderColor: '#D5D7DA'
-
-  },
-  activeTabButton: {
-    backgroundColor: '#F4A420',
-  },
-  tabText: {
-    fontSize: 12,
-    color: '#555',
-  },
-  activeTabText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  centerContainer: {
-    paddingVertical: 40,
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  setupProgressCard: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
-    marginTop: 16,
     marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
-  progressBarContainer: {
-    marginTop: 12,
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  seeAllText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FCA311',
+  },
+  earningsCards: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  earningsCard: {
+    flex: 1,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  earningsIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  earningsIconPurple: {
+    backgroundColor: '#F3E8FF',
+  },
+  earningsIconGreen: {
+    backgroundColor: '#ECFDF5',
+  },
+  earningsIconOrange: {
+    backgroundColor: '#FFF7E6',
+  },
+  earningsLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontWeight: '500',
+    marginBottom: 8,
+  },
+  earningsValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  setupCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  setupHeader: {
+    marginBottom: 16,
+  },
+  setupTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  progressContainer: {
+    marginTop: 8,
   },
   progressBarBackground: {
     height: 8,
-    backgroundColor: '#E8E8E8',
+    backgroundColor: '#E5E7EB',
     borderRadius: 4,
     overflow: 'hidden',
     marginBottom: 8,
@@ -659,55 +673,111 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   progressText: {
-    fontSize: 12,
-    color: '#666',
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  setupSection: {
+    marginBottom: 20,
+  },
+  gigsSection: {
+    marginBottom: 20,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    height: 48,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  searchIconContainer: {
+    marginRight: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#111827',
+    fontWeight: '400',
+    padding: 0,
+    margin: 0,
+  },
+  clearButton: {
+    padding: 4,
+    marginLeft: 8,
+  },
+  loadingContainer: {
+    paddingVertical: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   gigCard: {
     backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     shadowColor: '#000',
     shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
     elevation: 3,
   },
   gigHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 8,
+    marginBottom: 12,
+  },
+  gigIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  gigTitleContainer: {
+    flex: 1,
   },
   gigTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#15443F',
-    flex: 1,
-    marginRight: 8,
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 6,
   },
   matchBadge: {
     backgroundColor: '#FCA311',
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
+    alignSelf: 'flex-start',
   },
   matchText: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#fff',
     fontWeight: '600',
   },
   gigDescription: {
     fontSize: 14,
-    color: '#666',
-    marginBottom: 12,
+    color: '#6B7280',
     lineHeight: 20,
+    marginBottom: 12,
   },
   gigDetails: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     marginBottom: 12,
-    gap: 12,
+    gap: 16,
   },
   gigDetailRow: {
     flexDirection: 'row',
@@ -715,68 +785,176 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   gigDetailText: {
-    fontSize: 12,
-    color: '#666',
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '500',
   },
   skillsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   skillTag: {
     backgroundColor: '#FCA311',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 12,
   },
   skillText: {
-    fontSize: 10,
+    fontSize: 11,
     color: '#fff',
-    fontWeight: '500',
+    fontWeight: '600',
   },
   moreSkillsText: {
     fontSize: 12,
-    color: '#999',
+    color: '#9CA3AF',
     fontStyle: 'italic',
   },
-  emptyContainer: {
-    paddingVertical: 40,
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#999',
-    textAlign: 'center',
-  },
-  section: {
-    marginTop: 16,
+  shiftsSection: {
+    marginBottom: 20,
   },
   shiftCard: {
     backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     shadowColor: '#000',
     shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
     elevation: 3,
   },
+  shiftHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  shiftIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  shiftContent: {
+    flex: 1,
+  },
   shiftJobTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#15443F',
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#111827',
     marginBottom: 8,
   },
-  shiftDate: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 4,
+  shiftDetails: {
+    gap: 8,
   },
-  shiftLocation: {
-    fontSize: 12,
-    color: '#999',
+  shiftDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  shiftDetailText: {
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '500',
+    flex: 1,
+  },
+  shiftPayContainer: {
+    marginLeft: 12,
+  },
+  shiftPayText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FCA311',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+    paddingHorizontal: 20,
+  },
+  emptyText: {
+    fontSize: 16,
+    color: '#6B7280',
+    marginTop: 16,
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  quickActionsSection: {
+    marginBottom: 20,
+  },
+  quickActionsTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  quickActionsScrollView: {
+    marginHorizontal: -16, // Negative margin to extend to edges
+  },
+  quickActionsScrollContent: {
+    paddingHorizontal: 16, // Padding to match container
+    paddingRight: 16,
+    paddingBottom: 4, // Extra padding at bottom
+  },
+  quickActionCard: {
+    width: 90,
+    minHeight: 100,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 12,
+    paddingBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
+    marginRight: 12, // Spacing between cards
+  },
+  quickActionCardLast: {
+    marginRight: 0, // No margin on last card
+  },
+  quickActionIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  quickActionIconBlue: {
+    backgroundColor: '#FFF7E6',
+  },
+  quickActionIconOrange: {
+    backgroundColor: '#FFF7E6',
+  },
+  quickActionIconGreen: {
+    backgroundColor: '#ECFDF5',
+  },
+  quickActionIconPurple: {
+    backgroundColor: '#F3E8FF',
+  },
+  quickActionIconGray: {
+    backgroundColor: '#F3F4F6',
+  },
+  quickActionIconTeal: {
+    backgroundColor: '#F0FDFA',
+  },
+  quickActionLabel: {
+    fontSize: 11,
+    color: '#111827',
+    fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 14,
+    marginTop: 4,
   },
 });
 

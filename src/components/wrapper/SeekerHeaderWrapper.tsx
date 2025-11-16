@@ -5,12 +5,15 @@ import {
   TouchableOpacity,
   Image,
   StyleSheet,
-  SafeAreaView,
+  Platform,
+  StatusBar,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrawerActions, useNavigation } from '@react-navigation/native';
 import Typography from '../ui/Typography';
 import { ScrollView } from 'react-native-gesture-handler';
-import { StatusBar } from 'react-native';
+import Feather from 'react-native-vector-icons/Feather';
+import {useGetUnreadCountQuery} from '@/services/notification.service';
 
 interface SeekerHeaderWrapperProps {
   children: React.ReactNode;
@@ -18,6 +21,9 @@ interface SeekerHeaderWrapperProps {
   // Left icon
   leftIconSource?: any;
   onLeftIconPress?: () => void;
+  // Back button
+  showBackButton?: boolean;
+  onBackPress?: () => void;
   // Right side
   showNotification?: boolean;
   rightIconSource?: any;
@@ -30,61 +36,104 @@ export default function SeekerHeaderWrapper({
   // left
   leftIconSource,
   onLeftIconPress,
+  // back
+  showBackButton = false,
+  onBackPress,
   // right
   showNotification = true,
   rightIconSource = require('@/assets/images/userAvatar.png'),
   onRightIconPress,
 }: SeekerHeaderWrapperProps) {
   const navigation: any = useNavigation();
+  const {data: unreadData} = useGetUnreadCountQuery(undefined, {
+    skip: !showNotification,
+    pollingInterval: 30000, // Poll every 30 seconds
+  });
+
+  const unreadCount = unreadData?.unreadCount || 0;
+
+  const handleBackPress = () => {
+    if (onBackPress) {
+      onBackPress();
+    } else {
+      navigation.goBack();
+    }
+  };
+
+  const handleProfilePress = () => {
+    if (onRightIconPress) {
+      onRightIconPress();
+      return;
+    }
+    
+    // Check if we're in a tab navigator
+    const parent = navigation.getParent();
+    const isInTabs = parent?.getState()?.type === 'tab';
+    
+    if (isInTabs) {
+      // Navigate to Profile tab
+      parent?.navigate('Profile');
+    } else {
+      // Navigate to ProfileScreen in stack
+      navigation.navigate('ProfileScreen');
+    }
+  };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <StatusBar backgroundColor={'#fff'} barStyle={'dark-content'} />
       <View style={styles.header}>
-        {/* Left side → Icon/Image + Title */}
-        <View style={styles.headerIcon}>
-          <View
-          // onPress={
-          //   onLeftIconPress ||
-          //   (() => navigation.dispatch(DrawerActions.openDrawer()))
-          // }
-          >
-            <Image
-              source={leftIconSource}
-              style={styles.leftIconImage}
-            />
-          </View>
-          <Typography style={styles.headerTitle}>
-            {headerTitle}
-          </Typography>
+        {/* Left side → Back Button or Icon/Image + Title */}
+        <View style={styles.headerLeft}>
+          {showBackButton ? (
+            <TouchableOpacity
+              onPress={handleBackPress}
+              style={styles.backButton}
+              activeOpacity={0.7}>
+              <Feather name="arrow-left" size={20} color="#111827" />
+            </TouchableOpacity>
+          ) : (
+            leftIconSource && (
+              <View style={styles.leftIconContainer}>
+                <Image source={leftIconSource} style={styles.leftIconImage} />
+              </View>
+            )
+          )}
+          <Typography style={styles.headerTitle}>{headerTitle}</Typography>
         </View>
 
         {/* Right side */}
         <View style={styles.rightIconsContainer}>
           {showNotification && (
             <TouchableOpacity
-              onPress={() => navigation.navigate('NotificationScreen')}
-              style={styles.notificationTouchable}>
-              <Image
-                source={require('@/assets/images/bellIcon.png')}
-                style={styles.bellIconImage}
-              />
+              onPress={() => navigation.navigate('Notifications')}
+              style={styles.notificationButton}
+              activeOpacity={0.7}>
+              <View style={styles.notificationIconContainer}>
+                <Feather name="bell" size={18} color="#111827" />
+                {unreadCount > 0 && (
+                  <View style={styles.notificationBadge}>
+                    <Typography style={styles.badgeText}>
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </Typography>
+                  </View>
+                )}
+              </View>
             </TouchableOpacity>
           )}
           <TouchableOpacity
-            onPress={
-              onRightIconPress || (() => navigation.navigate('ProfileScreen'))
-            }>
-            <Image
-              source={rightIconSource}
-              style={styles.rightIconImage}
-            />
+            onPress={handleProfilePress}
+            activeOpacity={0.7}
+            style={styles.profileButton}>
+            <Image source={rightIconSource} style={styles.rightIconImage} />
           </TouchableOpacity>
         </View>
       </View>
 
       {/* Content */}
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContentContainer}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContentContainer}>
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -94,53 +143,117 @@ export default function SeekerHeaderWrapper({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
+    backgroundColor: '#fff',
   },
   header: {
-    height: 100,
-    paddingHorizontal: 15,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     backgroundColor: '#fff',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    elevation: 4,
-    paddingTop: 50,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB'
+    borderBottomColor: '#E5E7EB',
+    ...Platform.select({
+      android: {
+        elevation: 2,
+      },
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: {width: 0, height: 2},
+        shadowOpacity: 0.05,
+        shadowRadius: 4,
+      },
+    }),
   },
-  headerIcon: {
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+  },
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#F9FAFB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  leftIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
   },
   leftIconImage: {
     width: 20,
     height: 20,
     resizeMode: 'contain',
+    tintColor: '#FCA311',
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '600',
-    marginLeft: 20,
+    fontWeight: '700',
+    color: '#111827',
+    letterSpacing: 0.2,
   },
   rightIconsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
   },
-  notificationTouchable: {
-    marginRight: 20,
+  notificationButton: {
+    position: 'relative',
   },
-  bellIconImage: {
-    width: 20,
-    height: 20,
-    resizeMode: 'contain',
+  notificationIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#F9FAFB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  notificationBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    backgroundColor: '#EF4444',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#fff',
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  profileButton: {
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
   },
   rightIconImage: {
-    width: 25,
-    height: 25,
-    borderRadius: 100,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
   },
   scrollContentContainer: {
     flexGrow: 1,
-    backgroundColor: '#fff',
-    padding: 10,
+    backgroundColor: '#F9FAFB',
   },
 });

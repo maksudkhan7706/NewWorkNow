@@ -1,4 +1,5 @@
 const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config');
+const path = require('path');
 
 /**
  * Metro configuration
@@ -20,6 +21,10 @@ module.exports = (() => {
     ...resolver,
     assetExts: resolver.assetExts.filter(ext => ext !== 'svg'),
     sourceExts: [...resolver.sourceExts, 'svg'],
+    // Resolve react-native-maps to a mock module if it's being referenced
+    extraNodeModules: {
+      'react-native-maps': path.resolve(__dirname, 'src/utils/mockMaps.ts'),
+    },
   };
 
   return config;

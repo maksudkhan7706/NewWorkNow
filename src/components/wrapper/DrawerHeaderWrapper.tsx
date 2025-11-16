@@ -5,54 +5,75 @@ import {
   TouchableOpacity,
   Image,
   StyleSheet,
-  Dimensions,
-  SafeAreaView,
+  Platform,
+  StatusBar,
 } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {DrawerActions, useNavigation} from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 import Typography from '../ui/Typography';
 import {ScrollView} from 'react-native-gesture-handler';
-import {StatusBar} from 'react-native';
 
 interface DrawerHeaderWrapperProps {
   children: React.ReactNode;
   headerTitle?: string;
+  showBackButton?: boolean;
+  onBackPress?: () => void;
 }
 
 export default function DrawerHeaderWrapper({
   children,
   headerTitle = 'Header Title',
+  showBackButton = false,
+  onBackPress,
 }: DrawerHeaderWrapperProps) {
   const navigation: any = useNavigation();
-  const {width} = Dimensions.get('window');
+
+  const handleBackPress = () => {
+    if (onBackPress) {
+      onBackPress();
+    } else {
+      navigation.goBack();
+    }
+  };
 
   return (
-    <SafeAreaView style={{flex: 1}}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <StatusBar backgroundColor={'#fff'} barStyle={'dark-content'} />
       <View style={styles.header}>
-        <View style={styles.headerIcon}>
-          <TouchableOpacity
-            onPress={() => navigation.dispatch(DrawerActions.openDrawer())}>
-            <Feather name="menu" size={width * 0.07} color="#333333" />
-          </TouchableOpacity>
-          <Typography
-            style={{
-              fontSize: 20,
-              fontWeight: '700',
-              marginLeft: 20,
-            }}>
-            {headerTitle}
-          </Typography>
+        <View style={styles.headerLeft}>
+          {showBackButton ? (
+            <TouchableOpacity
+              onPress={handleBackPress}
+              style={styles.backButton}
+              activeOpacity={0.7}>
+              <Feather name="arrow-left" size={22} color="#111827" />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
+              style={styles.menuButton}
+              activeOpacity={0.7}>
+              <Feather name="menu" size={22} color="#111827" />
+            </TouchableOpacity>
+          )}
+          <Typography style={styles.headerTitle}>{headerTitle}</Typography>
         </View>
 
-        <TouchableOpacity onPress={() => navigation.navigate('ProfileScreen')}>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('ProfileScreen')}
+          style={styles.profileButton}
+          activeOpacity={0.7}>
           <Image
             source={require('@/assets/images/userAvatar.png')}
-            style={{width: 35, height: 35, borderRadius: 100}}
+            style={styles.profileImage}
           />
         </TouchableOpacity>
       </View>
-      <ScrollView contentContainerStyle={styles.scrollContentContainer} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContentContainer}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled={true}>
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -60,23 +81,60 @@ export default function DrawerHeaderWrapper({
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
   header: {
-    height: 100,
-    paddingHorizontal: 15,
+    minHeight: 56,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     backgroundColor: '#fff',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    elevation: 4,
-    paddingTop: 50,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 2,
   },
-  headerIcon: {
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+  },
+  menuButton: {
+    padding: 8,
+    marginRight: 12,
+    borderRadius: 8,
+  },
+  backButton: {
+    padding: 8,
+    marginRight: 12,
+    borderRadius: 8,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    flex: 1,
+  },
+  profileButton: {
+    padding: 4,
+    borderRadius: 20,
+  },
+  profileImage: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: '#F3F4F6',
   },
   scrollContentContainer: {
     flexGrow: 1,
-    backgroundColor: '#fff',
-    padding: 10,
+    backgroundColor: '#F9FAFB',
   },
 });

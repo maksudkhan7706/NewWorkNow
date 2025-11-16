@@ -6,17 +6,20 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  Dimensions,
 } from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
+import Feather from 'react-native-vector-icons/Feather';
 import Typography from '@/components/ui/Typography';
 import CustomButton from '@/components/ui/CustomButton';
+import InfoRow from '@/components/ui/InfoRow';
 import {
   useGetApplicationDetailsQuery,
   useApproveApplicationMutation,
   useRejectApplicationMutation,
   useHireApplicationMutation,
 } from '@/services/application.service';
-import {ApplicationStatus, ApplicationStatusColor} from '@/types/application';
+import {ApplicationStatus} from '@/types/application';
 import {formatDate} from '@/utils/functions';
 
 type RouteParams = {
@@ -116,70 +119,123 @@ const ApplicationDetails: React.FC = () => {
     );
   }
 
-  const statusColor =
-    ApplicationStatusColor[
-      application.status.toUpperCase() as keyof typeof ApplicationStatusColor
-    ] || '#9E9E9E';
+  const getStatusBadgeStyle = (status: string) => {
+    const statusUpper = status.toUpperCase();
+    
+    if (statusUpper === ApplicationStatus.HIRED) {
+      return {backgroundColor: '#ECFDF5', color: '#059669'};
+    } else if (statusUpper === ApplicationStatus.SHORTLISTED) {
+      return {backgroundColor: '#FEF3C7', color: '#D97706'};
+    } else if (statusUpper === ApplicationStatus.REJECTED) {
+      return {backgroundColor: '#FEF2F2', color: '#DC2626'};
+    } else if (statusUpper === ApplicationStatus.COMPLETED) {
+      return {backgroundColor: '#F3F4F6', color: '#6B7280'};
+    }
+    return {backgroundColor: '#FEF3C7', color: '#D97706'};
+  };
+
+  const statusStyle = getStatusBadgeStyle(application.status);
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <ScrollView 
+      style={styles.container} 
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={styles.scrollContent}>
       <View style={styles.content}>
         {/* Header Section */}
-        <View style={styles.header}>
-          <Typography style={styles.title}>{application.jobTitle}</Typography>
-          <View style={[styles.statusBadge, {backgroundColor: statusColor}]}>
-            <Typography style={styles.statusText}>
-              {application.status.toUpperCase()}
+        <View style={styles.headerCard}>
+          <View style={styles.headerContent}>
+            <View style={styles.jobIconContainer}>
+              <Feather name="file-text" size={24} color="#FCA311" />
+            </View>
+            <View style={styles.titleContainer}>
+              <Typography style={styles.title}>{application.jobTitle || 'N/A'}</Typography>
+              <Typography style={styles.applicationId}>
+                Application ID: {application.appId || application.applicationId || 'N/A'}
+              </Typography>
+            </View>
+          </View>
+          <View style={[styles.statusBadge, {backgroundColor: statusStyle.backgroundColor}]}>
+            <Typography style={[styles.statusText, {color: statusStyle.color}]}>
+              {application.status.charAt(0).toUpperCase() + application.status.slice(1)}
             </Typography>
           </View>
         </View>
 
         {/* Applicant Information */}
-        <View style={styles.section}>
-          <Typography style={styles.sectionTitle}>Applicant Information</Typography>
-          <InfoRow label="Name" value={application.applicantName} />
-          <InfoRow label="Email" value={application.applicantEmail} />
-          <InfoRow label="Applied On" value={formatDate(application.appliedAt)} />
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIconContainer}>
+              <Feather name="user" size={20} color="#FCA311" />
+            </View>
+            <Typography style={styles.sectionTitle}>Applicant Information</Typography>
+          </View>
+          <View style={styles.sectionContent}>
+            <InfoRow label="Name" value={application.applicantName} />
+            <InfoRow label="Email" value={application.applicantEmail} />
+            <InfoRow label="Applied On" value={formatDate(application.appliedAt)} />
+          </View>
         </View>
 
         {/* Job Information */}
-        <View style={styles.section}>
-          <Typography style={styles.sectionTitle}>Job Information</Typography>
-          <InfoRow label="Job Title" value={application.jobTitle} />
-          {application.workLocation && (
-            <InfoRow label="Location" value={application.workLocation} />
-          )}
-          {application.amount && (
-            <InfoRow label="Amount" value={`$${application.amount.toLocaleString()}`} />
-          )}
-          {application.shiftStartsAt && (
-            <InfoRow label="Shift Starts" value={formatDate(application.shiftStartsAt)} />
-          )}
-          {application.shiftEndsAt && (
-            <InfoRow label="Shift Ends" value={formatDate(application.shiftEndsAt)} />
-          )}
-          {application.jobStatus && (
-            <InfoRow label="Job Status" value={application.jobStatus} />
-          )}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIconContainer}>
+              <Feather name="briefcase" size={20} color="#FCA311" />
+            </View>
+            <Typography style={styles.sectionTitle}>Job Information</Typography>
+          </View>
+          <View style={styles.sectionContent}>
+            <InfoRow label="Job Title" value={application.jobTitle || 'N/A'} />
+            {application.workLocation && (
+              <InfoRow label="Location" value={application.workLocation} />
+            )}
+            {application.amount && (
+              <InfoRow label="Amount" value={`$${application.amount.toLocaleString()}`} />
+            )}
+            {application.shiftStartsAt && (
+              <InfoRow label="Shift Starts" value={formatDate(application.shiftStartsAt)} />
+            )}
+            {application.shiftEndsAt && (
+              <InfoRow label="Shift Ends" value={formatDate(application.shiftEndsAt)} />
+            )}
+            {application.jobStatus && (
+              <InfoRow label="Job Status" value={application.jobStatus} />
+            )}
+          </View>
         </View>
 
         {/* Cover Letter */}
         {application.coverLetter && (
-          <View style={styles.section}>
-            <Typography style={styles.sectionTitle}>Cover Letter</Typography>
-            <Typography style={styles.description}>
-              {application.coverLetter}
-            </Typography>
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="mail" size={20} color="#FCA311" />
+              </View>
+              <Typography style={styles.sectionTitle}>Cover Letter</Typography>
+            </View>
+            <View style={styles.sectionContent}>
+              <Typography style={styles.description}>
+                {application.coverLetter}
+              </Typography>
+            </View>
           </View>
         )}
 
         {/* Description */}
         {application.jobDescription && (
-          <View style={styles.section}>
-            <Typography style={styles.sectionTitle}>Job Description</Typography>
-            <Typography style={styles.description}>
-              {application.jobDescription}
-            </Typography>
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="file-text" size={20} color="#FCA311" />
+              </View>
+              <Typography style={styles.sectionTitle}>Job Description</Typography>
+            </View>
+            <View style={styles.sectionContent}>
+              <Typography style={styles.description}>
+                {application.jobDescription}
+              </Typography>
+            </View>
           </View>
         )}
 
@@ -189,27 +245,51 @@ const ApplicationDetails: React.FC = () => {
             <View style={styles.actionsContainer}>
               {application.status === ApplicationStatus.APPLIED && (
                 <>
-                  <CustomButton
-                    title="Approve"
-                    onPress={handleApprove}
+                  <TouchableOpacity
                     style={styles.approveButton}
-                    loading={isApproving}
-                  />
-                  <CustomButton
-                    title="Reject"
-                    onPress={handleReject}
+                    onPress={handleApprove}
+                    activeOpacity={0.8}
+                    disabled={isApproving}>
+                    {isApproving ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <>
+                        <Feather name="check-circle" size={18} color="#fff" />
+                        <Typography style={styles.approveButtonText}>Approve</Typography>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                  <TouchableOpacity
                     style={styles.rejectButton}
-                    loading={isRejecting}
-                  />
+                    onPress={handleReject}
+                    activeOpacity={0.8}
+                    disabled={isRejecting}>
+                    {isRejecting ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <>
+                        <Feather name="x-circle" size={18} color="#fff" />
+                        <Typography style={styles.rejectButtonText}>Reject</Typography>
+                      </>
+                    )}
+                  </TouchableOpacity>
                 </>
               )}
               {application.status === ApplicationStatus.SHORTLISTED && (
-                <CustomButton
-                  title="Hire"
-                  onPress={handleHire}
+                <TouchableOpacity
                   style={styles.hireButton}
-                  loading={isHiring}
-                />
+                  onPress={handleHire}
+                  activeOpacity={0.8}
+                  disabled={isHiring}>
+                  {isHiring ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <>
+                      <Feather name="user-check" size={18} color="#fff" />
+                      <Typography style={styles.hireButtonText}>Hire</Typography>
+                    </>
+                  )}
+                </TouchableOpacity>
               )}
             </View>
           )}
@@ -218,17 +298,13 @@ const ApplicationDetails: React.FC = () => {
   );
 };
 
-const InfoRow: React.FC<{label: string; value: string}> = ({label, value}) => (
-  <View style={styles.infoRow}>
-    <Typography style={styles.label}>{label}:</Typography>
-    <Typography style={styles.value}>{value}</Typography>
-  </View>
-);
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#F9FAFB',
+  },
+  scrollContent: {
+    paddingBottom: 32,
   },
   centerContainer: {
     flex: 1,
@@ -236,90 +312,174 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   content: {
-    padding: 16,
+    padding: Dimensions.get('window').width < 375 ? 12 : 16,
   },
-  header: {
+  headerCard: {
     backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
+    padding: 20,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     shadowColor: '#000',
     shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
     elevation: 3,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  jobIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  titleContainer: {
+    flex: 1,
   },
   title: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#15443F',
-    marginBottom: 12,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
+    lineHeight: 32,
+  },
+  applicationId: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '400',
   },
   statusBadge: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 20,
   },
   statusText: {
-    color: '#fff',
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
+    textTransform: 'capitalize',
   },
-  section: {
+  sectionCard: {
     backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
+    padding: 20,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  sectionIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#15443F',
-    marginBottom: 12,
+    fontWeight: '700',
+    color: '#111827',
+    letterSpacing: 0.3,
   },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    flexWrap: 'wrap',
-  },
-  label: {
-    fontSize: 14,
-    color: '#666',
-    fontWeight: '500',
-    flex: 1,
-  },
-  value: {
-    fontSize: 14,
-    color: '#333',
-    fontWeight: '400',
-    flex: 1,
-    textAlign: 'right',
+  sectionContent: {
+    paddingTop: 4,
   },
   description: {
-    fontSize: 14,
-    color: '#333',
-    lineHeight: 20,
+    fontSize: 15,
+    color: '#374151',
+    lineHeight: 24,
+    fontWeight: '400',
   },
   actionsContainer: {
-    marginTop: 16,
-    marginBottom: 32,
-    gap: 12,
+    flexDirection: 'row',
+    marginTop: 8,
+    marginBottom: 16,
   },
   approveButton: {
-    backgroundColor: '#4CAF50',
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#10B981',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    marginRight: 12,
+    shadowColor: '#10B981',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  approveButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
   },
   rejectButton: {
-    backgroundColor: '#F44336',
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EF4444',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    shadowColor: '#EF4444',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  rejectButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
   },
   hireButton: {
-    backgroundColor: '#2196F3',
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FCA311',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    shadowColor: '#FCA311',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  hireButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
   },
 });
 

@@ -1,21 +1,22 @@
-import React, {useState} from 'react';
+import React, {useState, useRef} from 'react';
 import {
   View,
   StyleSheet,
   FlatList,
   TouchableOpacity,
   TextInput,
-  Modal,
-  Image,
   RefreshControl,
+  UIManager,
+  findNodeHandle,
+  Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {NavigationProp} from '@react-navigation/native';
 import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
 import Typography from '@/components/ui/Typography';
 import Feather from 'react-native-vector-icons/Feather';
-import CustomDropdown from '@/components/ui/CustomDropdown';
-import CustomDatePicker from '@/components/ui/CustomDatePicker';
+import ActionMenu, {MenuAction} from '@/components/ui/ActionMenu';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
 import {useDispatch, useSelector} from 'react-redux';
 import {
@@ -26,46 +27,7 @@ import {nextPage, setPage} from '@/store/slices/pagination.slice';
 import {selectCurrentPage} from '@/store/slices/pagination.selector';
 import {Shift} from '@/types/shifts';
 import {RootStackParamList} from '@/utils/intefaces';
-const filters = [
-  {
-    placeholder: 'Location',
-    icon: require('@/assets/images/loactionVector.png'),
-  },
-  {placeholder: 'All Industries'},
-  {placeholder: 'Any Time'},
-  {
-    placeholder: 'mm/dd/yyyy',
-    icon: require('@/assets/images/calendericon.png'),
-  },
-];
-
-const industryOptions = [
-  {label: 'All Industries', value: ''},
-  {label: 'Hospitality', value: 'hospitality'},
-  {label: 'Construction', value: 'construction'},
-  {label: 'Healthcare', value: 'healthcare'},
-  {label: 'Retail', value: 'retail'},
-  {label: 'Information Technology (IT)', value: 'it'},
-  {label: 'Education & Training', value: 'education_training'},
-  {label: 'Banking & Finance', value: 'banking_finance'},
-  {label: 'Manufacturing', value: 'manufacturing'},
-  {label: 'Transportation & Logistics', value: 'transportation_logistics'},
-  {label: 'Agriculture & Farming', value: 'agriculture_farming'},
-  {label: 'Media & Entertainment', value: 'media_entertainment'},
-  {label: 'Government / Public Sector', value: 'government_public'},
-  {label: 'Real Estate & Property', value: 'real_estate'},
-  {label: 'Legal & Law', value: 'legal_law'},
-  {label: 'Energy & Utilities', value: 'energy_utilities'},
-  {label: 'Telecommunications', value: 'telecommunications'},
-  {label: 'Marketing & Advertising', value: 'marketing_advertising'},
-  {label: 'Others / Miscellaneous', value: 'others'},
-];
-
-const timeOptions = [
-  {label: 'Any Time', value: ''},
-  {label: 'Morning', value: 'morning'},
-  {label: 'Evening', value: 'evening'},
-];
+import {formatDate} from '@/utils/functions';
 
 const ShiftManagement: React.FC = () => {
   const tabBarHeight = useBottomTabBarHeight();
@@ -73,10 +35,6 @@ const ShiftManagement: React.FC = () => {
   const dispatch = useDispatch();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
 
-  // filters
-  const [industry, setIndustry] = useState('');
-  const [time, setTime] = useState('');
-  const [date, setDate] = useState<Date>(new Date());
   const [search, setSearch] = useState('');
 
   // API hook
@@ -85,7 +43,6 @@ const ShiftManagement: React.FC = () => {
     limit: 10,
     search: search || undefined,
   });
-  const [triggerFetch] = useLazyFetchShiftsQuery();
 
   // pagination load more
   const loadMore = () => {
@@ -95,159 +52,198 @@ const ShiftManagement: React.FC = () => {
   };
 
   const [menuVisibleId, setMenuVisibleId] = useState<string | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{x: number; y: number} | null>(null);
+  const menuButtonRefs = useRef<{[key: string]: View | null}>({});
 
-  const renderFilter = (item: any, index: number) => {
-    if (item.placeholder === 'All Industries') {
-      return (
-        <View key={index} style={{width: '48%', flexGrow: 1}}>
-          <CustomDropdown
-            placeholder="All Industries"
-            items={industryOptions}
-            value={industry}
-            onValueChange={setIndustry}
-          />
-        </View>
-      );
+  const menuActions: MenuAction[] = [
+    {label: 'View Details', value: 'view', icon: 'eye'},
+    {label: 'Edit Shift', value: 'edit', icon: 'edit-2'},
+    {label: 'Delete', value: 'delete', icon: 'trash-2', destructive: true},
+  ];
+
+  const handleMenuAction = (action: string, shiftId: string) => {
+    if (action === 'view') {
+      navigation.navigate('ShiftDetails', {shiftId});
+    } else if (action === 'edit') {
+      navigation.navigate('UpdateShift', {shiftId});
+    } else if (action === 'delete') {
+      // TODO: Implement delete functionality
+      console.log('Delete shift:', shiftId);
     }
-
-    if (item.placeholder === 'Any Time') {
-      return (
-        <View key={index} style={{width: '48%', flexGrow: 1}}>
-          <CustomDropdown
-            placeholder="Any Time"
-            items={timeOptions}
-            value={time}
-            onValueChange={setTime}
-          />
-        </View>
-      );
-    }
-
-    if (item.placeholder === 'mm/dd/yyyy') {
-      return (
-        <View key={index} style={{width: '48%', flexGrow: 1}}>
-          <CustomDatePicker
-            value={date}
-            onChange={setDate}
-            placeholder="mm/dd/yyyy"
-            style={{flex: 1}}
-          />
-        </View>
-      );
-    }
-
-    return (
-      <View key={index} style={{width: '48%', flexGrow: 1}}>
-        <View style={styles.inputWrapper}>
-          <TextInput
-            placeholder={item.placeholder}
-            style={{flex: 1}}
-            placeholderTextColor="#777"
-          />
-          {item.icon && (
-            <Image
-              source={item.icon}
-              style={styles.iconStyle}
-              resizeMode="contain"
-            />
-          )}
-        </View>
-      </View>
-    );
   };
-
-  const renderMenuModal = (shiftId: string) => (
-    <Modal
-      visible={menuVisibleId === shiftId}
-      transparent
-      animationType="fade"
-      onRequestClose={() => setMenuVisibleId(null)}>
-      <TouchableOpacity
-        style={styles.menuOverlay}
-        activeOpacity={1}
-        onPressOut={() => setMenuVisibleId(null)}>
-        <View style={styles.menuBox}>
-          {['View', 'Edit', 'Delete'].map(action => (
-            <TouchableOpacity
-              key={action}
-              style={styles.menuItem}
-              onPress={() => {
-                setMenuVisibleId(null);
-                if (action === 'View') {
-                  navigation.navigate('ShiftDetails', {shiftId});
-                } else if (action === 'Edit') {
-                  // TODO: Navigate to update screen
-                }
-              }}>
-              <Typography>{action}</Typography>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </TouchableOpacity>
-    </Modal>
-  );
 
   const getStatusLabel = (status: string) => {
-    switch (status) {
+    if (!status) return 'N/A';
+    switch (status.toLowerCase()) {
       case 'completed':
-        return 'Completed.';
+        return 'Completed';
       case 'in_progress':
+      case 'in-progress':
         return 'In Progress';
+      case 'scheduled':
+        return 'Scheduled';
       case 'pending':
         return 'Pending';
+      case 'missed':
+        return 'Missed';
+      case 'cancelled':
+      case 'canceled':
+        return 'Cancelled';
       default:
-        return status;
+        return status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
     }
   };
 
-  const renderItem = ({item}: {item: Shift}) => (
-    <TouchableOpacity
-      style={styles.card}
-      onPress={() => {
-        navigation.navigate('ShiftDetails', {shiftId: item._id});
-      }}
-      activeOpacity={0.7}>
-      <View style={styles.headerRow}>
-        <Typography style={styles.role}>
-          {item.jobId.jobTitle} - {item.jobId.preferredShift}
-        </Typography>
-        <TouchableOpacity
-          onPress={e => {
-            e.stopPropagation();
-            setMenuVisibleId(item.shiftId);
-          }}>
-          <Feather name="more-vertical" size={20} color="#333" />
-        </TouchableOpacity>
-      </View>
-      <View style={styles.commonRow}>
-        <View style={{backgroundColor: '#DBDBDB', height: 30, width: 30}} />
-        <Typography style={styles.cardUserName}>
-          {item.createdBy.first_name === 'FirstName' &&
-          item.createdBy.last_name === 'LastName'
-            ? 'N/A'
-            : `${item.createdBy.first_name} ${item.createdBy.last_name}`}
-        </Typography>
-      </View>
+  const getStatusBadgeStyle = (status: string) => {
+    const statusLower = status.toLowerCase();
+    
+    if (statusLower.includes('completed')) {
+      return {backgroundColor: '#F3F4F6', color: '#6B7280'};
+    } else if (statusLower.includes('progress')) {
+      return {backgroundColor: '#ECFDF5', color: '#059669'};
+    } else if (statusLower.includes('scheduled')) {
+      return {backgroundColor: '#FFF7E6', color: '#FCA311'};
+    } else if (statusLower.includes('cancelled') || statusLower.includes('canceled')) {
+      return {backgroundColor: '#FEF2F2', color: '#DC2626'};
+    } else if (statusLower.includes('missed')) {
+      return {backgroundColor: '#FEF2F2', color: '#DC2626'};
+    }
+    return {backgroundColor: '#FEF3C7', color: '#D97706'};
+  };
 
-      <View style={styles.cardButton}>
-        <View style={[styles.commonRow, {marginBottom: 0, marginTop: 0}]}>
-          <Typography style={styles.cardText}>Date:</Typography>
-          <Typography style={styles.cardText}>
-            {new Date(item.startDate).toLocaleDateString()}
-          </Typography>
+  const renderItem = ({item}: {item: Shift}) => {
+    const shiftId = item._id; // Use _id consistently
+    const assignee = Array.isArray(item.assignees) && item.assignees.length > 0
+      ? (typeof item.assignees[0] === 'object' ? item.assignees[0] : null)
+      : null;
+    const createdByName = item.createdBy
+      ? item.createdBy.first_name === 'FirstName' && item.createdBy.last_name === 'LastName'
+        ? 'N/A'
+        : `${item.createdBy.first_name || ''} ${item.createdBy.last_name || ''}`.trim()
+      : assignee
+      ? `${assignee.first_name || ''} ${assignee.last_name || ''}`.trim()
+      : 'N/A';
+
+    const statusStyle = getStatusBadgeStyle(item.status);
+
+    return (
+      <TouchableOpacity
+        style={styles.shiftCard}
+        onPress={() => {
+          navigation.navigate('ShiftDetails', {shiftId: item._id});
+        }}
+        activeOpacity={0.8}>
+        {/* Header Section */}
+        <View style={styles.cardHeader}>
+          <View style={styles.cardHeaderContent}>
+            <View style={styles.shiftIconContainer}>
+              <Feather name="clock" size={20} color="#FCA311" />
+            </View>
+            <View style={styles.shiftTitleContainer}>
+              <Typography style={styles.shiftTitle} numberOfLines={2}>
+                {item.jobId?.jobTitle || 'N/A'}
+              </Typography>
+              {item.jobId?.preferredShift && (
+                <Typography style={styles.shiftType}>
+                  {item.jobId.preferredShift}
+                </Typography>
+              )}
+            </View>
+          </View>
+          <TouchableOpacity
+            ref={ref => {
+              if (ref) menuButtonRefs.current[shiftId] = ref;
+            }}
+            onPress={e => {
+              e.stopPropagation();
+              const handle = findNodeHandle(menuButtonRefs.current[shiftId]);
+              if (handle) {
+                UIManager.measure(handle, (x, y, width, height, pageX, pageY) => {
+                  setMenuPosition({x: pageX + width, y: pageY + height});
+                  setMenuVisibleId(shiftId);
+                });
+              } else {
+                setMenuVisibleId(shiftId);
+              }
+            }}
+            style={styles.menuButton}
+            activeOpacity={0.7}>
+            <Feather name="more-vertical" size={20} color="#6B7280" />
+          </TouchableOpacity>
         </View>
-        <Typography style={styles.cardText}> | </Typography>
-        <TouchableOpacity style={styles.statusContainer}>
-          <Typography style={styles.cardText}>Status: </Typography>
-          <Typography style={[styles.status, {textTransform: 'none'}]}>
+
+        {/* Status Badge */}
+        <View style={[styles.statusBadge, {backgroundColor: statusStyle.backgroundColor}]}>
+          <Typography style={[styles.statusText, {color: statusStyle.color}]}>
             {getStatusLabel(item.status)}
           </Typography>
-        </TouchableOpacity>
-      </View>
+        </View>
 
-      {renderMenuModal(item.shiftId)}
-    </TouchableOpacity>
-  );
+        {/* Divider */}
+        <View style={styles.divider} />
+
+        {/* Details Section */}
+        <View style={styles.detailsContainer}>
+          <View style={styles.detailRow}>
+            <View style={styles.detailIconContainer}>
+              <Feather name="user" size={16} color="#6B7280" />
+            </View>
+            <Typography style={styles.detailLabel}>Worker:</Typography>
+            <Typography style={styles.detailValue} numberOfLines={1}>
+              {createdByName}
+            </Typography>
+          </View>
+
+          <View style={styles.detailRow}>
+            <View style={styles.detailIconContainer}>
+              <Feather name="calendar" size={16} color="#6B7280" />
+            </View>
+            <Typography style={styles.detailLabel}>Date:</Typography>
+            <Typography style={styles.detailValue}>
+              {item.startDate
+                ? formatDate(item.startDate)
+                : 'N/A'}
+            </Typography>
+          </View>
+
+          <View style={styles.detailRow}>
+            <View style={styles.detailIconContainer}>
+              <Feather name="clock" size={16} color="#6B7280" />
+            </View>
+            <Typography style={styles.detailLabel}>Time:</Typography>
+            <Typography style={styles.detailValue}>
+              {item.startTime && item.endTime
+                ? `${item.startTime} - ${item.endTime}`
+                : item.startTime || 'N/A'}
+            </Typography>
+          </View>
+
+          {item.location && (
+            <View style={styles.detailRow}>
+              <View style={styles.detailIconContainer}>
+                <Feather name="map-pin" size={16} color="#6B7280" />
+              </View>
+              <Typography style={styles.detailLabel}>Location:</Typography>
+              <Typography style={styles.detailValue} numberOfLines={1}>
+                {item.location}
+              </Typography>
+            </View>
+          )}
+        </View>
+
+        <ActionMenu
+          visible={menuVisibleId === shiftId}
+          onClose={() => {
+            setMenuVisibleId(null);
+            setMenuPosition(null);
+          }}
+          onSelect={action => handleMenuAction(action, shiftId)}
+          actions={menuActions}
+          position={menuPosition || undefined}
+        />
+      </TouchableOpacity>
+    );
+  };
 
   const filteredData = (data?.shifts ?? []).filter(item => {
     const text = search.toLowerCase();
@@ -262,79 +258,111 @@ const ShiftManagement: React.FC = () => {
         .toLowerCase()
         .includes(text) ||
       item.status?.toLowerCase().includes(text) ||
-      item?.workLocation?.toLowerCase().includes(text)
+      item?.location?.toLowerCase().includes(text)
     );
   });
 
+  const screenWidth = Dimensions.get('window').width;
+  const isSmallScreen = screenWidth < 375;
+
   return (
     <DrawerHeaderWrapper headerTitle="Shift Management">
-      {/* <View style={styles.filtersContainer}>{filters.map(renderFilter)}</View> */}
-      <Typography style={styles.role}>Available Shifts</Typography>
-      <View style={styles.topRow}>
-        <View>
-          <Typography style={styles.count}>
-            {data?.shifts?.length ?? 0} shifts found
+      <View style={styles.container}>
+        <View style={styles.headerSection}>
+          <Typography style={styles.heading}>Shift Listings</Typography>
+          <Typography style={styles.subHeading}>
+            Manage and track your shifts
           </Typography>
         </View>
 
-        <View style={styles.searchBox}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search here"
-            placeholderTextColor="#A9A9A9"
-            value={search}
-            onChangeText={setSearch}
-          />
-          {search.trim() === '' ? (
-            <Feather name="search" size={18} color="#A9A9A9" />
-          ) : (
-            <TouchableOpacity onPress={() => setSearch('')}>
-              <Feather name="x-circle" size={18} color="#A9A9A9" />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-      {/* <View style={{ paddingHorizontal: 5, paddingVertical: 10 }}>
-        <Typography style={styles.role}>Available Shifts</Typography>
-        <Typography style={styles.shiftCount}>
-          {data?.shifts?.length ?? 0} shifts found
-        </Typography>
-      </View> */}
-      <FlatList
-        data={filteredData ?? []}
-        renderItem={renderItem}
-        keyExtractor={item => item.shiftId}
-        onEndReached={data?.hasMore ? loadMore : undefined}
-        onEndReachedThreshold={0.4}
-        contentContainerStyle={[
-          styles.cardContainer,
-          {paddingBottom: tabBarHeight + 16},
-        ]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isFetching}
-            onRefresh={() => {
-              dispatch(setPage(1));
-              refetch();
-            }}
-            colors={['#FCA311']}
-            tintColor="#FCA311"
-          />
-        }
-        ListFooterComponent={
-          isFetching && page > 1 ? (
-            <Typography style={styles.loading}>Loading…</Typography>
-          ) : !data?.hasMore && data?.shifts?.length ? (
-            <Typography style={styles.end}>— End of list —</Typography>
-          ) : null
-        }
-        ListEmptyComponent={
-          <Typography style={styles.empty}>
-            {search ? 'No matching shifts found!' : 'No shifts found!'}
+        <TouchableOpacity
+          style={styles.createButton}
+          onPress={() => (navigation as any).navigate('CreateShift')}
+          activeOpacity={0.8}>
+          <Feather name="plus-circle" size={20} color="#fff" />
+          <Typography style={styles.createButtonText}>
+            Create A New Shift
           </Typography>
-        }
-      />
+        </TouchableOpacity>
+
+        <View style={styles.filterSection}>
+          <View style={styles.countContainer}>
+            <Typography style={styles.countText}>
+              {data?.shifts?.length || 0} {data?.shifts?.length === 1 ? 'Shift' : 'Shifts'}
+            </Typography>
+          </View>
+
+          <View style={styles.searchContainer}>
+            <View style={styles.searchIconContainer}>
+              <Feather name="search" size={18} color="#9CA3AF" />
+            </View>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search shifts by title, worker, location..."
+              placeholderTextColor="#9CA3AF"
+              value={search}
+              onChangeText={setSearch}
+            />
+            {search.trim() !== '' && (
+              <TouchableOpacity
+                onPress={() => setSearch('')}
+                style={styles.clearButton}
+                activeOpacity={0.7}>
+                <Feather name="x" size={18} color="#9CA3AF" />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        <FlatList
+          data={filteredData ?? []}
+          renderItem={renderItem}
+          keyExtractor={item => item._id}
+          onEndReached={data?.hasMore ? loadMore : undefined}
+          onEndReachedThreshold={0.4}
+          contentContainerStyle={[
+            styles.listContent,
+            {paddingBottom: tabBarHeight + 16},
+          ]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isFetching && page === 1}
+              onRefresh={() => {
+                dispatch(setPage(1));
+                refetch();
+              }}
+              colors={['#FCA311']}
+              tintColor="#FCA311"
+            />
+          }
+          ListFooterComponent={
+            isFetching && page > 1 ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="small" color="#FCA311" />
+                <Typography style={styles.loadingText}>Loading more...</Typography>
+              </View>
+            ) : !data?.hasMore && data?.shifts?.length ? (
+              <View style={styles.endContainer}>
+                <Typography style={styles.endText}>— End of list —</Typography>
+              </View>
+            ) : null
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Feather name="clock" size={64} color="#D1D5DB" />
+              <Typography style={styles.emptyText}>
+                {search ? 'No matching shifts found' : 'No shifts created yet'}
+              </Typography>
+              <Typography style={styles.emptySubtext}>
+                {search
+                  ? 'Try adjusting your search terms'
+                  : 'Create your first shift to get started'}
+              </Typography>
+            </View>
+          }
+        />
+      </View>
     </DrawerHeaderWrapper>
   );
 };
@@ -342,139 +370,227 @@ const ShiftManagement: React.FC = () => {
 export default ShiftManagement;
 
 const styles = StyleSheet.create({
-  filtersContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginTop: 5,
-    rowGap: 10,
-    columnGap: 10,
+  container: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+    padding: Dimensions.get('window').width < 375 ? 12 : 16,
   },
-  inputWrapper: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    paddingLeft: 12,
-    paddingRight: 10,
+  headerSection: {
+    marginBottom: 20,
+  },
+  heading: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
+    letterSpacing: 0.3,
+  },
+  subHeading: {
     fontSize: 14,
-    color: '#000',
+    color: '#6B7280',
+    fontWeight: '400',
+  },
+  createButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    backgroundColor: '#FCA311',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    marginBottom: 20,
+    shadowColor: '#FCA311',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
   },
-
-  iconStyle: {
-    width: 18,
-    height: 18,
+  createButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
   },
-
-  shiftCount: {
-    fontWeight: '400',
-    marginBottom: 8,
-  },
-  cardContainer: {
-    paddingBottom: 100,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 14,
-    padding: 16,
+  filterSection: {
     marginBottom: 16,
   },
-  headerRow: {
+  countContainer: {
+    marginBottom: 12,
+  },
+  countText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    height: 48,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  searchIconContainer: {
+    marginRight: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#111827',
+    fontWeight: '400',
+  },
+  clearButton: {
+    padding: 4,
+    marginLeft: 8,
+  },
+  listContent: {
+    paddingTop: 8,
+    paddingBottom: 20,
+  },
+  shiftCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  cardHeader: {
+    flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 12,
   },
-  role: {
-    fontSize: 16,
-    textDecorationLine: 'underline',
-    marginBottom: 10,
-  },
-  cardUserName: {
-    fontSize: 16,
-    marginLeft: 8,
-    color: '#1C1C1C',
-  },
-  time: {
-    fontSize: 14,
-    marginLeft: 8,
-    color: '#333',
-  },
-  cardText: {
-    fontSize: 14,
-    // marginLeft: 8,
-    color: '#333',
-  },
-  commonRow: {
+  cardHeaderContent: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-    marginTop: 10,
-  },
-
-  cardButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flex: 1,
-    marginTop: 10,
   },
-  statusContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  status: {
-    fontWeight: '600',
-    fontSize: 13,
-  },
-  apply: {
-    color: '#FFA500',
-  },
-  confirm: {
-    color: '#4CAF50',
-  },
-  cancel: {
-    color: '#f44336',
-  },
-  menuOverlay: {
-    flex: 1,
+  shiftIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#FFF7E6',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    marginRight: 12,
   },
-  menuBox: {
-    width: 140,
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    elevation: 6,
-    paddingVertical: 10,
+  shiftTitleContainer: {
+    flex: 1,
   },
-  menuItem: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
+  shiftTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    lineHeight: 24,
+    marginBottom: 4,
   },
-  empty: {fontSize: 16, color: '#999', textAlign: 'center', marginTop: 40},
-  loading: {
-    fontSize: 14,
-    color: '#666',
-    textAlign: 'center',
-    marginVertical: 8,
+  shiftType: {
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '400',
   },
-  end: {fontSize: 13, color: '#aaa', textAlign: 'center', marginVertical: 8},
-  topRow: {flexDirection: 'row', alignItems: 'center', marginBottom: 20},
-  count: {marginRight: 10, fontSize: 14, color: '#555'},
-
-  searchBox: {
+  menuButton: {
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: '#F9FAFB',
+  },
+  statusBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginBottom: 16,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'capitalize',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#F3F4F6',
+    marginBottom: 16,
+  },
+  detailsContainer: {
+    // gap: 12, // Not supported in all RN versions
+  },
+  detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#E8E8E8',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    height: 40,
+    marginBottom: 12,
   },
-  searchInput: {flex: 1, fontSize: 14, color: '#000'},
+  detailIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: '#F9FAFB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  detailLabel: {
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '500',
+    marginRight: 8,
+    minWidth: 80,
+  },
+  detailValue: {
+    fontSize: 14,
+    color: '#111827',
+    fontWeight: '600',
+    flex: 1,
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 20,
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginLeft: 8,
+  },
+  endContainer: {
+    paddingVertical: 20,
+    alignItems: 'center',
+  },
+  endText: {
+    fontSize: 13,
+    color: '#9CA3AF',
+    textAlign: 'center',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+    paddingHorizontal: 20,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
 });

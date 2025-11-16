@@ -1,12 +1,21 @@
 import React, {useState} from 'react';
-import {StyleSheet, View, ScrollView, Alert} from 'react-native';
-import CustomButton from '@/components/ui/CustomButton';
+import {
+  StyleSheet,
+  View,
+  ScrollView,
+  Alert,
+  TouchableOpacity,
+  ActivityIndicator,
+  Dimensions,
+} from 'react-native';
 import useOptions from '@/hooks/useOptions';
 import {useNavigation} from '@react-navigation/native';
+import Feather from 'react-native-vector-icons/Feather';
+import Typography from '@/components/ui/Typography';
 import FormStepOne from './components/FormStepOne';
 import FormStepTwo from './components/FormStepTwo';
 import FormStepThree from './components/FormStepThree';
-import {useCreateJobMutation} from '@/services/job.service'; // ✅ import mutation hook
+import {useCreateJobMutation} from '@/services/job.service';
 import Loading from '@/components/ui/Loading';
 
 const steps = ['Job Details', 'Candidate Preferences', 'Description & Pay'];
@@ -126,6 +135,10 @@ const CreateNewJobSection = () => {
   const handlePrev = () => setStep(prev => Math.max(0, prev - 1));
   const handleSubmit = async () => {
     try {
+      // Map payment type: 'fixed' -> 'contractual', 'hourly' -> 'hourly'
+      const paymentType: 'hourly' | 'contractual' = form.payType === 'fixed' ? 'contractual' : (form.payType || 'hourly');
+      const preferredShift: 'Morning' | 'Evening' | 'Night' = (form.preferredShift as 'Morning' | 'Evening' | 'Night') || 'Night';
+      
       const payload = {
         jobTitle: form.jobTitle,
         jobType: form.jobType,
@@ -137,15 +150,15 @@ const CreateNewJobSection = () => {
         description: form.description || '',
         amount: Number(form.amount) || 0,
         positions: Number(form.positions) || 1,
-        paymentType: form.payType || 'hourly',
-        preferredShift: form.preferredShift || 'Night',
+        paymentType: paymentType,
+        preferredShift: preferredShift,
         matchScore: value,
         enableSmartRecommendations: form.enableSmart || false,
         autoShortlistCandidates: form.shortlisting || false,
         experienceLevel: form.experience || '',
         education: form.education || '',
         requiredSkills: form.skills || [],
-        saveStatus: 'publish', // abhi publish
+        saveStatus: 'publish' as const, // abhi publish
       };
 
       const res = await createJob(payload).unwrap();
@@ -181,6 +194,10 @@ const CreateNewJobSection = () => {
   const handleSaveDraft = async () => {
     try {
       setSavingAsDraft(true);
+      // Map payment type: 'fixed' -> 'contractual', 'hourly' -> 'hourly'
+      const paymentType: 'hourly' | 'contractual' = form.payType === 'fixed' ? 'contractual' : (form.payType || 'hourly');
+      const preferredShift: 'Morning' | 'Evening' | 'Night' = (form.preferredShift as 'Morning' | 'Evening' | 'Night') || 'Night';
+      
       const payload = {
         jobTitle: form.jobTitle,
         jobType: form.jobType,
@@ -192,19 +209,31 @@ const CreateNewJobSection = () => {
         description: form.description || '',
         amount: Number(form.amount) || 0,
         positions: Number(form.positions) || 1,
-        paymentType: form.payType || 'hourly',
-        preferredShift: form.preferredShift || 'Night',
+        paymentType: paymentType,
+        preferredShift: preferredShift,
         matchScore: value,
         enableSmartRecommendations: form.enableSmart || false,
         autoShortlistCandidates: form.shortlisting || false,
         experienceLevel: form.experience || '',
         education: form.education || '',
         requiredSkills: form.skills || [],
-        saveStatus: 'draft', // ✅ draft
+        saveStatus: 'draft' as const, // ✅ draft
       };
 
       await createJob(payload).unwrap();
-      Alert.alert('Success', 'Job saved as draft successfully!');
+      Alert.alert('Success', 'Job saved as draft successfully!', [
+        {
+          text: 'OK',
+          onPress: () => {
+            navigation.navigate('OnboardingFlow', {
+              screen: 'Tabs',
+              params: {
+                screen: 'Jobs',
+              },
+            });
+          },
+        },
+      ]);
     } catch (err: any) {
       console.error('Error creating job:', err);
       const msg =
@@ -227,102 +256,272 @@ const CreateNewJobSection = () => {
   };
 
   const renderStepDots = () => (
-    <View style={styles.dotsContainer}>
-      {steps.map((_, index) => (
-        <View
-          key={index}
-          style={[styles.dot, step === index && styles.activeDot]}
-        />
+    <View style={styles.progressContainer}>
+      {steps.map((stepName, index) => (
+        <View key={index} style={styles.stepItem}>
+          <View
+            style={[
+              styles.stepCircle,
+              step >= index && styles.stepCircleActive,
+            ]}>
+            {step > index ? (
+              <Feather name="check" size={16} color="#fff" />
+            ) : (
+              <Typography style={styles.stepNumber}>{index + 1}</Typography>
+            )}
+          </View>
+          <Typography
+            style={[
+              styles.stepLabel,
+              step >= index && styles.stepLabelActive,
+            ]}>
+            {stepName}
+          </Typography>
+          {index < steps.length - 1 && (
+            <View
+              style={[
+                styles.stepLine,
+                step > index && styles.stepLineActive,
+              ]}
+            />
+          )}
+        </View>
       ))}
     </View>
   );
 
   return (
-    <>
-      <ScrollView style={styles.container}>
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}>
         {renderStepDots()}
-        {step === 0 && (
-          <FormStepOne
-            form={form}
-            errors={errors}
-            handleChange={handleChange}
-          />
-        )}
-        {step === 1 && (
-          <FormStepTwo
-            form={form}
-            errors={errors}
-            handleChange={handleChange as (key: string, value: any) => void}
-            skillInput={skillInput}
-            setSkillInput={setSkillInput}
-            handleAddSkill={handleAddSkill}
-            handleRemoveSkill={handleRemoveSkill}
-            value={value}
-            setValue={setValue}
-            experienceOptions={experienceOptions}
-            educationOptions={educationOptions}
-          />
-        )}
-        {step === 2 && (
-          <FormStepThree
-            form={form}
-            errors={errors}
-            handleChange={handleChange}
-          />
-        )}
-        <View style={styles.buttonRow}>
-          {step > 0 ? (
-            <>
-              <CustomButton
-                containerStyle={{
-                  borderColor: '#FCA311',
-                  borderWidth: 1,
-                  backgroundColor: 'transparent',
-                }}
-                textStyle={{fontWeight: 'normal'}}
-                textColor="#1B453F"
-                title={step === 1 ? 'Back' : 'Save As Draft'}
-                onPress={handleNextOrSaveDraft} // ✅ draft handler
-              />
-              <CustomButton
-                title={
-                  isLoading || savingAsDraft
-                    ? 'Publishing...'
-                    : step === 2
-                    ? 'Publish Job'
-                    : 'Next'
-                }
-                onPress={handleNextOrPublish} // ✅ publish/next
-              />
-            </>
-          ) : (
-            <>
-              <View style={{flex: 1}} />
-              <CustomButton
-                title={
-                  isLoading || savingAsDraft
-                    ? 'Publishing...'
-                    : step === 2
-                    ? 'Publish Job'
-                    : 'Next'
-                }
-                onPress={handleNextOrPublish}
-              />
-            </>
+        <View style={styles.formContainer}>
+          {step === 0 && (
+            <FormStepOne
+              form={form}
+              errors={errors}
+              handleChange={handleChange}
+            />
+          )}
+          {step === 1 && (
+            <FormStepTwo
+              form={form}
+              errors={errors}
+              handleChange={handleChange as (key: string, value: any) => void}
+              skillInput={skillInput}
+              setSkillInput={setSkillInput}
+              handleAddSkill={handleAddSkill}
+              handleRemoveSkill={handleRemoveSkill}
+              value={value}
+              setValue={setValue}
+              experienceOptions={experienceOptions}
+              educationOptions={educationOptions}
+            />
+          )}
+          {step === 2 && (
+            <FormStepThree
+              form={form}
+              errors={errors}
+              handleChange={handleChange}
+            />
           )}
         </View>
       </ScrollView>
+
+      {/* Action Buttons */}
+      <View style={styles.buttonContainer}>
+        {step > 0 && (
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={handlePrev}
+            activeOpacity={0.7}>
+            <Feather name="arrow-left" size={18} color="#6B7280" />
+            <Typography style={styles.backButtonText}>Back</Typography>
+          </TouchableOpacity>
+        )}
+        <View style={{flex: 1}} />
+        {step === 2 && (
+          <TouchableOpacity
+            style={styles.draftButton}
+            onPress={handleSaveDraft}
+            activeOpacity={0.7}
+            disabled={savingAsDraft}>
+            {savingAsDraft ? (
+              <ActivityIndicator size="small" color="#6B7280" />
+            ) : (
+              <>
+                <Feather name="save" size={18} color="#6B7280" />
+                <Typography style={styles.draftButtonText}>
+                  Save Draft
+                </Typography>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity
+          style={styles.nextButton}
+          onPress={step === 2 ? handleNextOrPublish : handleNext}
+          activeOpacity={0.8}
+          disabled={isLoading || savingAsDraft}>
+          {isLoading || savingAsDraft ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <>
+              <Typography style={styles.nextButtonText}>
+                {step === 2 ? 'Publish Job' : 'Next'}
+              </Typography>
+              {step < 2 && (
+                <Feather name="arrow-right" size={18} color="#fff" />
+              )}
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+
       {(isLoading || savingAsDraft) && (
         <View style={styles.loadingOverlay}>
           <Loading />
         </View>
       )}
-    </>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {flex: 1, padding: 16, backgroundColor: '#fff'},
+  container: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 100,
+  },
+  progressContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: Dimensions.get('window').width < 375 ? 12 : 20,
+    paddingVertical: 20,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  stepItem: {
+    flex: 1,
+    alignItems: 'center',
+    position: 'relative',
+  },
+  stepCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#E5E7EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  stepCircleActive: {
+    backgroundColor: '#FCA311',
+  },
+  stepNumber: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#6B7280',
+  },
+  stepLabel: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  stepLabelActive: {
+    color: '#111827',
+    fontWeight: '600',
+  },
+  stepLine: {
+    position: 'absolute',
+    top: 18,
+    left: '50%',
+    right: '-50%',
+    height: 2,
+    backgroundColor: '#E5E7EB',
+    zIndex: -1,
+  },
+  stepLineActive: {
+    backgroundColor: '#FCA311',
+  },
+  formContainer: {
+    padding: Dimensions.get('window').width < 375 ? 12 : 16,
+  },
+  buttonContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Dimensions.get('window').width < 375 ? 12 : 16,
+    paddingVertical: 16,
+    backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: -2},
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginRight: 12,
+  },
+  backButtonText: {
+    fontSize: 16,
+    color: '#6B7280',
+    fontWeight: '500',
+    marginLeft: 6,
+  },
+  draftButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginRight: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#fff',
+  },
+  draftButtonText: {
+    fontSize: 16,
+    color: '#6B7280',
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+  nextButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    backgroundColor: '#FCA311',
+    shadowColor: '#FCA311',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+    minWidth: 120,
+  },
+  nextButtonText: {
+    fontSize: 16,
+    color: '#fff',
+    fontWeight: '600',
+    marginRight: 6,
+  },
   loadingOverlay: {
     position: 'absolute',
     top: 0,
@@ -332,29 +531,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex: 1,
-  },
-  dotsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginBottom: 16,
-    gap: 6,
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#ccc',
-  },
-  activeDot: {
-    backgroundColor: '#FCA311',
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginVertical: 20,
-    marginTop: 40,
+    zIndex: 1000,
   },
 });
 

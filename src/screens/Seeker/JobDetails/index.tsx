@@ -6,10 +6,12 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  Dimensions,
 } from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
+import Feather from 'react-native-vector-icons/Feather';
 import Typography from '@/components/ui/Typography';
-import CustomButton from '@/components/ui/CustomButton';
+import InfoRow from '@/components/ui/InfoRow';
 import {useGetJobDetailsQuery} from '@/services/job.service';
 import {useLazyGetMatchScoreQuery} from '@/services/matching.service';
 import {useApplyForJobMutation} from '@/services/application.service';
@@ -90,123 +92,206 @@ const SeekerJobDetails: React.FC = () => {
     );
   }
 
+  const isJobClosed = job.status?.toLowerCase() === 'closed' || job.status?.toLowerCase() === 'completed';
+  const listerUserId = (job as any)?.createdBy?._id || (job as any)?.createdBy;
+  const listerName = (job as any)?.createdBy?.first_name 
+    ? `${(job as any).createdBy.first_name} ${(job as any).createdBy.last_name || ''}`.trim()
+    : undefined;
+
   return (
     <SeekerHeaderWrapper headerTitle="Job Details">
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        style={styles.container} 
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}>
         <View style={styles.content}>
-          {/* Header Section */}
-          <View style={styles.header}>
-            <Typography style={styles.title}>{job.jobTitle}</Typography>
-            {matchScore !== null && (
-              <View style={styles.matchScoreContainer}>
-                <Typography style={styles.matchScoreLabel}>Match Score</Typography>
-                <Typography style={styles.matchScoreValue}>
-                  {matchScore}%
-                </Typography>
-              </View>
-            )}
+          {/* Header Card */}
+          <View style={styles.headerCard}>
+            <View style={styles.jobIconContainer}>
+              <Feather name="briefcase" size={28} color="#FCA311" />
+            </View>
+            <View style={styles.titleContainer}>
+              <Typography style={styles.title}>{job.jobTitle || 'N/A'}</Typography>
+              {matchScore !== null && (
+                <View style={styles.matchScoreBadge}>
+                  <Feather name="target" size={14} color="#fff" />
+                  <Typography style={styles.matchScoreText}>
+                    {matchScore}% Match
+                  </Typography>
+                </View>
+              )}
+            </View>
           </View>
 
           {/* Job Information */}
-          <View style={styles.section}>
-            <Typography style={styles.sectionTitle}>Job Information</Typography>
-            <InfoRow
-              label="Job Type"
-              value={
-                JobTypeLabels[job.jobType as keyof typeof JobTypeLabels] ||
-                job.jobType
-              }
-            />
-            <InfoRow
-              label="Industry"
-              value={
-                IndustryLabels[job.industry as keyof typeof IndustryLabels] ||
-                job.industry
-              }
-            />
-            <InfoRow label="Work Location" value={job.workLocation} />
-            <InfoRow label="Positions" value={job.positions?.toString() || 'N/A'} />
-            <InfoRow label="Posted On" value={formatDate(job.createdAt)} />
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="info" size={20} color="#FCA311" />
+              </View>
+              <Typography style={styles.sectionTitle}>Job Information</Typography>
+            </View>
+            <View style={styles.sectionContent}>
+              <InfoRow
+                label="Job Type"
+                value={
+                  JobTypeLabels[job.jobType as keyof typeof JobTypeLabels] ||
+                  job.jobType || 'N/A'
+                }
+              />
+              <InfoRow
+                label="Industry"
+                value={
+                  IndustryLabels[job.industry as keyof typeof IndustryLabels] ||
+                  job.industry || 'N/A'
+                }
+              />
+              <InfoRow label="Work Location" value={job.workLocation || 'N/A'} />
+              <InfoRow label="Positions" value={job.positions?.toString() || 'N/A'} />
+              <InfoRow label="Posted On" value={formatDate(job.createdAt)} />
+            </View>
           </View>
 
           {/* Schedule Information */}
-          <View style={styles.section}>
-            <Typography style={styles.sectionTitle}>Schedule</Typography>
-            <InfoRow label="Shift Starts" value={formatDate(job.shiftStartsAt)} />
-            <InfoRow label="Shift Ends" value={formatDate(job.shiftEndsAt)} />
-            {job.preferredShift && (
-              <InfoRow label="Preferred Shift" value={job.preferredShift} />
-            )}
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="calendar" size={20} color="#FCA311" />
+              </View>
+              <Typography style={styles.sectionTitle}>Schedule</Typography>
+            </View>
+            <View style={styles.sectionContent}>
+              <InfoRow label="Shift Starts" value={formatDate(job.shiftStartsAt)} />
+              <InfoRow label="Shift Ends" value={formatDate(job.shiftEndsAt)} />
+              {job.preferredShift && (
+                <InfoRow label="Preferred Shift" value={job.preferredShift} />
+              )}
+            </View>
           </View>
 
           {/* Compensation */}
-          <View style={styles.section}>
-            <Typography style={styles.sectionTitle}>Compensation</Typography>
-            <InfoRow label="Amount" value={`$${job.amount.toLocaleString()}`} />
-            <InfoRow
-              label="Payment Type"
-              value={job.paymentType === 'hourly' ? 'Hourly' : 'Contractual'}
-            />
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="dollar-sign" size={20} color="#FCA311" />
+              </View>
+              <Typography style={styles.sectionTitle}>Compensation</Typography>
+            </View>
+            <View style={styles.sectionContent}>
+              <InfoRow label="Amount" value={`$${job.amount?.toLocaleString() || 0}`} />
+              <InfoRow
+                label="Payment Type"
+                value={job.paymentType === 'hourly' ? 'Hourly' : 'Contractual'}
+              />
+            </View>
           </View>
 
           {/* Requirements */}
-          <View style={styles.section}>
-            <Typography style={styles.sectionTitle}>Requirements</Typography>
-            <InfoRow label="Experience Level" value={job.experienceLevel} />
-            <InfoRow label="Education" value={job.education} />
-            {job.requiredSkills && job.requiredSkills.length > 0 && (
-              <View style={styles.skillsContainer}>
-                <Typography style={styles.label}>Required Skills:</Typography>
-                <View style={styles.skillsList}>
-                  {job.requiredSkills.map((skill, index) => (
-                    <View key={index} style={styles.skillTag}>
-                      <Typography style={styles.skillText}>{skill}</Typography>
-                    </View>
-                  ))}
-                </View>
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionIconContainer}>
+                <Feather name="award" size={20} color="#FCA311" />
               </View>
-            )}
+              <Typography style={styles.sectionTitle}>Requirements</Typography>
+            </View>
+            <View style={styles.sectionContent}>
+              <InfoRow label="Experience Level" value={job.experienceLevel || 'N/A'} />
+              <InfoRow label="Education" value={job.education || 'N/A'} />
+              {job.requiredSkills && job.requiredSkills.length > 0 && (
+                <View style={styles.skillsContainer}>
+                  <Typography style={styles.skillsLabel}>Required Skills:</Typography>
+                  <View style={styles.skillsList}>
+                    {job.requiredSkills.map((skill, index) => (
+                      <View key={index} style={styles.skillTag}>
+                        <Typography style={styles.skillText}>{skill}</Typography>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+            </View>
           </View>
 
           {/* Description */}
           {job.description && (
-            <View style={styles.section}>
-              <Typography style={styles.sectionTitle}>Description</Typography>
-              <Typography style={styles.description}>{job.description}</Typography>
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionIconContainer}>
+                  <Feather name="file-text" size={20} color="#FCA311" />
+                </View>
+                <Typography style={styles.sectionTitle}>Description</Typography>
+              </View>
+              <View style={styles.sectionContent}>
+                <Typography style={styles.description}>{job.description}</Typography>
+              </View>
             </View>
           )}
 
           {/* Match Score Breakdown */}
           {matchScoreData?.breakdown && (
-            <View style={styles.section}>
-              <Typography style={styles.sectionTitle}>Match Breakdown</Typography>
-              <InfoRow
-                label="Skills Match"
-                value={`${matchScoreData.breakdown.skills}%`}
-              />
-              <InfoRow
-                label="Experience Match"
-                value={`${matchScoreData.breakdown.experience}%`}
-              />
-              <InfoRow
-                label="Location Match"
-                value={`${matchScoreData.breakdown.location}%`}
-              />
-              <InfoRow
-                label="Education Match"
-                value={`${matchScoreData.breakdown.education}%`}
-              />
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionIconContainer}>
+                  <Feather name="bar-chart-2" size={20} color="#FCA311" />
+                </View>
+                <Typography style={styles.sectionTitle}>Match Breakdown</Typography>
+              </View>
+              <View style={styles.sectionContent}>
+                <InfoRow
+                  label="Skills Match"
+                  value={`${matchScoreData.breakdown.skills || 0}%`}
+                />
+                <InfoRow
+                  label="Experience Match"
+                  value={`${matchScoreData.breakdown.experience || 0}%`}
+                />
+                <InfoRow
+                  label="Location Match"
+                  value={`${matchScoreData.breakdown.location || 0}%`}
+                />
+                <InfoRow
+                  label="Education Match"
+                  value={`${matchScoreData.breakdown.education || 0}%`}
+                />
+              </View>
             </View>
           )}
 
-          {/* Apply Button */}
+          {/* Action Buttons */}
           <View style={styles.actionsContainer}>
-            <CustomButton
-              title="Apply for Job"
-              onPress={handleApply}
-              style={styles.applyButton}
-              loading={isApplying}
-            />
+            {!isJobClosed && (
+              <TouchableOpacity
+                style={styles.applyButton}
+                onPress={handleApply}
+                activeOpacity={0.8}
+                disabled={isApplying}>
+                {isApplying ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Feather name="send" size={18} color="#fff" />
+                    <Typography style={styles.applyButtonText}>Apply for Job</Typography>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+
+            {isJobClosed && listerUserId && (
+              <TouchableOpacity
+                style={[styles.applyButton, styles.rateButton]}
+                onPress={() => {
+                  (navigation as any).navigate('ReviewRating', {
+                    userId: listerUserId,
+                    userName: listerName,
+                    userRole: 'Gig Lister',
+                    jobId: job._id,
+                  });
+                }}
+                activeOpacity={0.8}>
+                <Feather name="star" size={18} color="#fff" />
+                <Typography style={styles.applyButtonText}>Rate Lister</Typography>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </ScrollView>
@@ -214,130 +299,177 @@ const SeekerJobDetails: React.FC = () => {
   );
 };
 
-const InfoRow: React.FC<{label: string; value: string}> = ({label, value}) => (
-  <View style={styles.infoRow}>
-    <Typography style={styles.label}>{label}:</Typography>
-    <Typography style={styles.value}>{value}</Typography>
-  </View>
-);
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#F9FAFB',
+  },
+  scrollContent: {
+    paddingBottom: 32,
   },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#F9FAFB',
     minHeight: 200,
   },
   content: {
-    padding: 16,
+    padding: Dimensions.get('window').width < 375 ? 12 : 16,
   },
-  header: {
+  headerCard: {
     backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
+    padding: 24,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     shadowColor: '#000',
     shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
     elevation: 3,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  jobIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  titleContainer: {
+    flex: 1,
   },
   title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#15443F',
-    marginBottom: 12,
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 8,
+    letterSpacing: 0.3,
   },
-  matchScoreContainer: {
+  matchScoreBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     backgroundColor: '#FCA311',
-    padding: 12,
-    borderRadius: 8,
-    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    alignSelf: 'flex-start',
+    gap: 6,
   },
-  matchScoreLabel: {
-    fontSize: 14,
+  matchScoreText: {
+    fontSize: 12,
     color: '#fff',
-    fontWeight: '500',
+    fontWeight: '600',
   },
-  matchScoreValue: {
-    fontSize: 20,
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-  section: {
+  sectionCard: {
     backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
+    padding: 20,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  sectionIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#15443F',
-    marginBottom: 12,
+    fontWeight: '700',
+    color: '#111827',
+    letterSpacing: 0.3,
   },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    flexWrap: 'wrap',
-  },
-  label: {
-    fontSize: 14,
-    color: '#666',
-    fontWeight: '500',
-    flex: 1,
-  },
-  value: {
-    fontSize: 14,
-    color: '#333',
-    fontWeight: '400',
-    flex: 1,
-    textAlign: 'right',
+  sectionContent: {
+    paddingTop: 4,
   },
   skillsContainer: {
-    marginTop: 8,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  skillsLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+    marginBottom: 12,
   },
   skillsList: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginTop: 8,
   },
   skillTag: {
     backgroundColor: '#FCA311',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
     marginRight: 8,
     marginBottom: 8,
+    shadowColor: '#FCA311',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
   },
   skillText: {
     color: '#fff',
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 13,
+    fontWeight: '600',
   },
   description: {
-    fontSize: 14,
-    color: '#333',
-    lineHeight: 20,
+    fontSize: 15,
+    color: '#374151',
+    lineHeight: 24,
+    fontWeight: '400',
   },
   actionsContainer: {
-    marginTop: 16,
-    marginBottom: 32,
+    marginTop: 8,
+    marginBottom: 16,
   },
   applyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FCA311',
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    shadowColor: '#FCA311',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+    gap: 8,
+  },
+  applyButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  rateButton: {
     backgroundColor: '#FCA311',
   },
 });

@@ -1,10 +1,10 @@
 // FormStepTwo.tsx
 import React from 'react';
-import {View, Text, TextInput, TouchableOpacity, Switch} from 'react-native';
+import {View, TextInput, TouchableOpacity, Switch, StyleSheet, Dimensions} from 'react-native';
 import MultiSlider from '@ptomasroos/react-native-multi-slider';
 import Typography from '@/components/ui/Typography';
 import CustomDropdown from '@/components/ui/CustomDropdown';
-import {StyleSheet} from 'react-native';
+import Feather from 'react-native-vector-icons/Feather';
 
 type Props = {
   form: any;
@@ -34,182 +34,281 @@ const FormStepTwo: React.FC<Props> = ({
   educationOptions,
 }) => {
   return (
-    <>
-      <View style={styles.stepCardConatiner}>
-        <Typography style={{marginBottom: 15}}>
-          Candidate Preferences
-        </Typography>
-
-        <Text style={styles.label}>Required Skills</Text>
-        <TextInput
-          placeholder="Add a skill and press Enter"
-          style={styles.input}
-          value={skillInput}
-          onChangeText={setSkillInput}
-          onSubmitEditing={handleAddSkill}
-        />
-        <View style={styles.skillWrap}>
-          {form?.skills?.map((skill: string) => (
-            <TouchableOpacity
-              key={skill}
-              style={styles.chip}
-              onPress={() => handleRemoveSkill(skill)}>
-              <Text>{skill} ✕</Text>
-            </TouchableOpacity>
-          ))}
+    <View style={styles.container}>
+      {/* Candidate Preferences */}
+      <View style={styles.sectionCard}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionIconContainer}>
+            <Feather name="user-check" size={20} color="#FCA311" />
+          </View>
+          <Typography style={styles.sectionTitle}>Candidate Preferences</Typography>
         </View>
-        {errors.skills && <Text style={styles.error}>{errors.skills}</Text>}
+        <View style={styles.sectionContent}>
+          <View style={styles.inputGroup}>
+            <Typography style={styles.inputLabel}>Required Skills *</Typography>
+            <TextInput
+              placeholder="Add a skill and press Enter"
+              style={styles.input}
+              value={skillInput}
+              onChangeText={setSkillInput}
+              onSubmitEditing={handleAddSkill}
+              placeholderTextColor="#9CA3AF"
+            />
+            <View style={styles.skillWrap}>
+              {form?.skills?.map((skill: string) => (
+                <TouchableOpacity
+                  key={skill}
+                  style={styles.chip}
+                  onPress={() => handleRemoveSkill(skill)}
+                  activeOpacity={0.7}>
+                  <Typography style={styles.chipText}>{skill}</Typography>
+                  <Feather name="x" size={14} color="#6B7280" style={styles.chipIcon} />
+                </TouchableOpacity>
+              ))}
+            </View>
+            {errors.skills && (
+              <Typography style={styles.errorText}>{errors.skills}</Typography>
+            )}
+          </View>
 
-        <CustomDropdown
-          label="Experience Level"
-          placeholder="Experience Level"
-          value={form.experience}
-          onValueChange={v => handleChange('experience', v)}
-          items={experienceOptions}
-          error={errors.experience}
-        />
+          <View style={styles.inputGroup}>
+            <Typography style={styles.inputLabel}>Experience Level *</Typography>
+            <CustomDropdown
+              placeholder="Select Experience Level"
+              value={form.experience}
+              onValueChange={v => handleChange('experience', v)}
+              items={experienceOptions}
+              error={errors.experience}
+              style={styles.dropdown}
+            />
+          </View>
 
-        <CustomDropdown
-          label="Education/Certifications"
-          placeholder="Education/Certifications"
-          value={form.education}
-          onValueChange={v => handleChange('education', v)}
-          items={educationOptions}
-          error={errors.education}
-        />
+          <View style={styles.inputGroup}>
+            <Typography style={styles.inputLabel}>Education/Certifications *</Typography>
+            <CustomDropdown
+              placeholder="Select Education/Certifications"
+              value={form.education}
+              onValueChange={v => handleChange('education', v)}
+              items={educationOptions}
+              error={errors.education}
+              style={styles.dropdown}
+            />
+          </View>
 
-        <Text style={styles.label}>Preferred Shift</Text>
-        <View style={styles.rowWrap}>
-          {['Morning', 'Evening', 'Night'].map(shift => (
-            <TouchableOpacity
-              key={shift}
-              style={styles.radioContainer}
-              onPress={() => handleChange('preferredShift', shift)}>
-              <View style={styles.outerCircle}>
-                {form.preferredShift === shift && (
-                  <View style={styles.innerCircle} />
-                )}
+          <View style={styles.inputGroup}>
+            <Typography style={styles.inputLabel}>Preferred Shift</Typography>
+            <View style={styles.radioGroup}>
+              {['Morning', 'Evening', 'Night'].map(shift => (
+                <TouchableOpacity
+                  key={shift}
+                  style={styles.radioOption}
+                  onPress={() => handleChange('preferredShift', shift)}
+                  activeOpacity={0.7}>
+                  <View style={styles.radioContainer}>
+                    <View style={styles.outerCircle}>
+                      {form.preferredShift === shift && (
+                        <View style={styles.innerCircle} />
+                      )}
+                    </View>
+                    <Typography style={styles.radioText}>{shift}</Typography>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Typography style={styles.inputLabel}>Min Match Score: {value}%</Typography>
+            <View style={styles.sliderContainer}>
+              <MultiSlider
+                values={[value]}
+                sliderLength={Dimensions.get('window').width - 100}
+                min={0}
+                max={100}
+                step={50}
+                selectedStyle={{backgroundColor: '#FCA311'}}
+                unselectedStyle={{backgroundColor: '#E5E7EB'}}
+                markerStyle={{
+                  backgroundColor: '#FCA311',
+                  height: 24,
+                  width: 24,
+                  marginTop: 2,
+                  borderWidth: 2,
+                  borderColor: '#fff',
+                }}
+                trackStyle={{height: 8, borderRadius: 4}}
+                onValuesChange={vals => {
+                  let val = vals[0];
+                  if (val < 25) val = 0;
+                  else if (val < 75) val = 50;
+                  else val = 100;
+                  setValue(val);
+                }}
+              />
+              <View style={styles.sliderLabels}>
+                <Typography style={styles.sliderLabelText}>0%</Typography>
+                <Typography style={styles.sliderLabelText}>50%</Typography>
+                <Typography style={styles.sliderLabelText}>100%</Typography>
               </View>
-              <Text style={styles.radioText}>{shift}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={[styles.label, {marginTop: 25}]}>Min Match Score%</Text>
-        <MultiSlider
-          values={[value]}
-          sliderLength={350}
-          min={0}
-          max={100}
-          step={50}
-          selectedStyle={{backgroundColor: '#F59E0B'}}
-          unselectedStyle={{backgroundColor: '#E5E7EB'}}
-          markerStyle={{
-            backgroundColor: '#F59E0B',
-            height: 22,
-            width: 22,
-            marginTop: 4,
-          }}
-          trackStyle={{height: 6, borderRadius: 4}}
-          onValuesChange={vals => {
-            let val = vals[0];
-            if (val < 25) val = 0;
-            else if (val < 75) val = 50;
-            else val = 100;
-            setValue(val);
-          }}
-        />
-        <View style={styles.sliderLabels}>
-          <Text>0%</Text>
-          <Text>50%</Text>
-          <Text>100%</Text>
+            </View>
+          </View>
         </View>
       </View>
 
-      <View style={[styles.stepCardConatiner, {marginTop: 25}]}>
-        <Typography style={{marginBottom: 25, marginTop: 5}}>
-          Candidate Preferences
-        </Typography>
-
-        <View style={styles.switchRow}>
-          <View>
-            <Text>Enable Smart Recommendations</Text>
-            <Text style={[styles.label, {fontSize: 13}]}>
-              Automatically suggest best-matched candidates
-            </Text>
+      {/* Smart Features */}
+      <View style={styles.sectionCard}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionIconContainer}>
+            <Feather name="zap" size={20} color="#FCA311" />
           </View>
-          <Switch
-            value={form.enableSmart}
-            onValueChange={v => handleChange('enableSmart', v)}
-          />
+          <Typography style={styles.sectionTitle}>Smart Features</Typography>
         </View>
-
-        <View style={styles.switchRow}>
-          <View>
-            <Text>Auto Shortlist top Candidates</Text>
-            <Text style={[styles.label, {fontSize: 13}]}>
-              Automatically shortlist top 5 matching candidates
-            </Text>
+        <View style={styles.sectionContent}>
+          <View style={styles.switchRow}>
+            <View style={styles.switchContent}>
+              <Typography style={styles.switchTitle}>
+                Enable Smart Recommendations
+              </Typography>
+              <Typography style={styles.switchDescription}>
+                Automatically suggest best-matched candidates
+              </Typography>
+            </View>
+            <Switch
+              value={form.enableSmart}
+              onValueChange={v => handleChange('enableSmart', v)}
+              trackColor={{false: '#E5E7EB', true: '#FCA311'}}
+              thumbColor="#fff"
+            />
           </View>
-          <Switch
-            value={form.shortlisting}
-            onValueChange={v => handleChange('shortlisting', v)}
-          />
+
+          <View style={[styles.switchRow, styles.switchRowLast]}>
+            <View style={styles.switchContent}>
+              <Typography style={styles.switchTitle}>
+                Auto Shortlist Top Candidates
+              </Typography>
+              <Typography style={styles.switchDescription}>
+                Automatically shortlist top 5 matching candidates
+              </Typography>
+            </View>
+            <Switch
+              value={form.shortlisting}
+              onValueChange={v => handleChange('shortlisting', v)}
+              trackColor={{false: '#E5E7EB', true: '#FCA311'}}
+              thumbColor="#fff"
+            />
+          </View>
         </View>
       </View>
-    </>
+    </View>
   );
 };
 
-export default React.memo(FormStepTwo);
 const styles = StyleSheet.create({
-  label: {fontSize: 14, marginVertical: 4, fontWeight: '200'},
+  container: {
+    flex: 1,
+  },
+  sectionCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  sectionIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FFF7E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    letterSpacing: 0.3,
+  },
+  sectionContent: {
+    paddingTop: 4,
+  },
+  inputGroup: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 8,
+  },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    color: '#000',
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: '#111827',
+    backgroundColor: '#fff',
+    marginBottom: 12,
   },
   skillWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 10,
+    marginTop: 8,
   },
   chip: {
-    backgroundColor: '#eee',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  radioText: {color: '#333'},
-  switchRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginVertical: 8,
+    alignItems: 'center',
+    backgroundColor: '#FFF7E6',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginRight: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#FEF3C7',
   },
-  rowWrap: {
+  chipText: {
+    fontSize: 13,
+    color: '#FCA311',
+    fontWeight: '500',
+    marginRight: 6,
+  },
+  chipIcon: {
+    marginLeft: 2,
+  },
+  errorText: {
+    fontSize: 12,
+    color: '#EF4444',
+    marginTop: 6,
+    marginLeft: 4,
+  },
+  dropdown: {
+    marginBottom: 0,
+  },
+  radioGroup: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginTop: 10,
-    gap: 12,
+    marginTop: 8,
   },
-  error: {color: 'red', fontSize: 12, marginTop: 2},
-  stepCardConatiner: {
-    padding: 10,
-    backgroundColor: '#fff',
-    borderWidth: 0.5,
-    borderColor: '#D1D5DB',
-    borderRadius: 5,
-    // Shadow for iOS
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    // Shadow for Android
-    elevation: 1,
+  radioOption: {
+    marginRight: 16,
+    marginBottom: 12,
   },
   radioContainer: {
     flexDirection: 'row',
@@ -219,8 +318,8 @@ const styles = StyleSheet.create({
     height: 20,
     width: 20,
     borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#000',
+    borderWidth: 2,
+    borderColor: '#D1D5DB',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
@@ -231,9 +330,53 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: '#FCA311',
   },
+  radioText: {
+    fontSize: 14,
+    color: '#374151',
+    fontWeight: '500',
+  },
+  sliderContainer: {
+    marginTop: 8,
+  },
   sliderLabels: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
+    marginTop: 8,
+  },
+  sliderLabelText: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  switchRowLast: {
+    borderBottomWidth: 0,
+    paddingBottom: 0,
+  },
+  switchContent: {
+    flex: 1,
+    marginRight: 16,
+  },
+  switchTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  switchDescription: {
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '400',
+    lineHeight: 18,
   },
 });
+
+export default React.memo(FormStepTwo);

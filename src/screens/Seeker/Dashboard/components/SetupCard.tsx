@@ -1,9 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import Icon from 'react-native-vector-icons/Feather'; 
+import Icon from 'react-native-vector-icons/Feather';
+import {useNavigation} from '@react-navigation/native';
+import {NavigationProp} from '@react-navigation/native';
+import {RootStackParamList} from '@/utils/intefaces';
 
 const SetupCard = () => {
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const steps = [
     { label: 'Add Work Experience', done: true },
     { label: 'Set Availability', done: true },
@@ -40,7 +44,18 @@ const SetupCard = () => {
         </View>
       ))}
 
-      <TouchableOpacity style={styles.button}>
+      <TouchableOpacity
+        style={styles.button}
+        onPress={() => {
+          // Navigate to Profile screen
+          const parent = navigation.getParent();
+          if (parent?.getState()?.type === 'tab') {
+            parent.navigate('Profile');
+          } else {
+            navigation.navigate('ProfileScreen');
+          }
+        }}
+        activeOpacity={0.8}>
         <Text style={styles.buttonText}>Continue Setup</Text>
       </TouchableOpacity>
     </LinearGradient>

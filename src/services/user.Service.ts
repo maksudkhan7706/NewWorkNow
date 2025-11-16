@@ -65,6 +65,32 @@ export const userApiSlice = apiSlice.injectEndpoints({
         };
       },
     }),
+    updateProfile: builder.mutation<
+      any,
+      {
+        first_name?: string;
+        last_name?: string;
+        email?: string;
+        phone_number?: number;
+        location?: string;
+        skills?: string[];
+        education?: string;
+        experience?: number;
+      }
+    >({
+      query: (body) => ({
+        url: '/users/profile',
+        method: 'PATCH',
+        body,
+      }),
+      transformResponse: (response: {data: any}) => response.data,
+    }),
+    getProfile: builder.query<any, void>({
+      query: () => ({
+        url: '/users/profile',
+      }),
+      transformResponse: (response: {data: any}) => response.data,
+    }),
   }),
 
   overrideExisting: true,
@@ -77,4 +103,6 @@ export const {
   useVerifyOtpMutation,
   useForgotPasswordMutation,
   useLoginWithGoogleMutation,
+  useUpdateProfileMutation,
+  useGetProfileQuery,
 } = userApiSlice;
