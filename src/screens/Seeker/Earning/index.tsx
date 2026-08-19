@@ -296,29 +296,31 @@ const SeekerEarning = () => {
 
         {/* Details */}
         <View style={styles.detailsContainer}>
-          {item.shiftId?.startDate && (
-            <View style={styles.detailRow}>
-              <View style={styles.detailIconContainer}>
-                <Feather name="calendar" size={16} color="#6B7280" />
-              </View>
-              <Typography style={styles.detailLabel}>Date:</Typography>
-              <Typography style={styles.detailValue}>
-                {dayjs(item.shiftId.startDate).format('MMM DD, YYYY')}
-              </Typography>
+          <View style={styles.detailRow}>
+            <View style={styles.detailIconContainer}>
+              <Feather name="calendar" size={16} color="#6B7280" />
             </View>
-          )}
+            <Typography style={styles.detailLabel}>Date:</Typography>
+            <Typography style={styles.detailValue}>
+              {item.shiftId?.startDate
+                ? dayjs(item.shiftId.startDate).format('MMM DD, YYYY')
+                : item.shiftId?.endDate
+                ? dayjs(item.shiftId.endDate).format('MMM DD, YYYY')
+                : 'N/A'}
+            </Typography>
+          </View>
 
-          {item.shiftId?.startTime && item.shiftId?.endTime && (
-            <View style={styles.detailRow}>
-              <View style={styles.detailIconContainer}>
-                <Feather name="clock" size={16} color="#6B7280" />
-              </View>
-              <Typography style={styles.detailLabel}>Time:</Typography>
-              <Typography style={styles.detailValue}>
-                {item.shiftId.startTime} - {item.shiftId.endTime}
-              </Typography>
+          <View style={styles.detailRow}>
+            <View style={styles.detailIconContainer}>
+              <Feather name="clock" size={16} color="#6B7280" />
             </View>
-          )}
+            <Typography style={styles.detailLabel}>Time:</Typography>
+            <Typography style={styles.detailValue}>
+              {item.shiftId?.startTime && item.shiftId?.endTime
+                ? `${item.shiftId.startTime} - ${item.shiftId.endTime}`
+                : item.shiftId?.startTime || 'N/A'}
+            </Typography>
+          </View>
 
           <View style={styles.detailRow}>
             <View style={styles.detailIconContainer}>
@@ -335,7 +337,10 @@ const SeekerEarning = () => {
   };
 
   return (
-    <SeekerHeaderWrapper headerTitle="Earnings" leftIcon="dollar-sign">
+    <SeekerHeaderWrapper 
+      headerTitle="Earnings" 
+      leftIcon="dollar-sign"
+      disableScrollView={true}>
       <View style={styles.container}>
         {/* Header Section */}
         <View style={styles.headerSection}>

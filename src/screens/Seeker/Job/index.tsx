@@ -172,7 +172,8 @@ const SeekerJob = () => {
     <SeekerHeaderWrapper
       headerTitle="Find Jobs"
       leftIcon="briefcase"
-      showNotification>
+      showNotification
+      disableScrollView={true}>
       <View style={styles.container}>
         {/* Header Section */}
         <View style={styles.headerSection}>

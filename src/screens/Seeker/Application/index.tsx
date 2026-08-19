@@ -2,11 +2,9 @@ import React, {useState, useEffect} from 'react';
 import {
   StyleSheet,
   View,
-  FlatList,
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
-  Alert,
   Dimensions,
   ScrollView,
   Platform,
@@ -59,6 +57,7 @@ const SeekerApplication: React.FC = () => {
     limit: 10,
     status: statusFilter !== 'all' ? statusFilter : undefined,
   });
+
 
   const [withdrawApplication, {isLoading: isWithdrawing}] =
     useWithdrawApplicationMutation();
@@ -133,8 +132,10 @@ const SeekerApplication: React.FC = () => {
   ];
 
   const renderItem = ({item}: {item: SeekerApplicationType}) => {
-    const statusStyle = getStatusBadgeStyle(item.status);
-    const jobId = item.jobId?._id;
+    const statusStyle = getStatusBadgeStyle(item.status || '');
+    // Handle both cases: jobId as object or as string
+    const jobIdObj = typeof item.jobId === 'object' && item.jobId !== null ? item.jobId : null;
+    const jobId = jobIdObj?._id || (typeof item.jobId === 'string' ? item.jobId : undefined);
     // Note: createdBy is not part of the SeekerApplication type from API
     // Rating functionality may need to be updated when API provides this data
     const canRate = false; // Disabled until API provides createdBy data
@@ -149,12 +150,12 @@ const SeekerApplication: React.FC = () => {
           </View>
           <View style={styles.cardContent}>
             <Typography style={styles.jobTitle} numberOfLines={2}>
-              {item.jobId?.jobTitle || 'N/A'}
+              {jobIdObj?.jobTitle || 'N/A'}
             </Typography>
             <View style={styles.locationRow}>
               <Feather name="map-pin" size={14} color="#6B7280" />
               <Typography style={styles.location} numberOfLines={1}>
-                {item.jobId?.jobWorkLocation || 'N/A'}
+                {jobIdObj?.jobWorkLocation || 'N/A'}
               </Typography>
             </View>
           </View>
@@ -166,7 +167,9 @@ const SeekerApplication: React.FC = () => {
           <View style={styles.detailRow}>
             <View style={[styles.statusBadge, {backgroundColor: statusStyle.backgroundColor}]}>
               <Typography style={[styles.statusText, {color: statusStyle.color}]}>
-                {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
+                {item.status
+                  ? item.status.charAt(0).toUpperCase() + item.status.slice(1)
+                  : 'N/A'}
               </Typography>
             </View>
             <View style={styles.metaInfo}>
@@ -176,11 +179,11 @@ const SeekerApplication: React.FC = () => {
                   {formatDate(item.appliedAt)}
                 </Typography>
               </View>
-              {item.jobId?.jobAmount && (
+              {jobIdObj?.jobAmount && (
                 <View style={styles.metaRow}>
                   <Feather name="dollar-sign" size={14} color="#6B7280" />
                   <Typography style={styles.payText}>
-                    ${item.jobId.jobAmount}/{item.jobId.jobPaymentType || 'hour'}
+                    ${jobIdObj.jobAmount}/{jobIdObj.jobPaymentType || 'hour'}
                   </Typography>
                 </View>
               )}
@@ -242,7 +245,17 @@ const SeekerApplication: React.FC = () => {
 
   return (
     <>
-      <SeekerHeaderWrapper headerTitle="My Applications" leftIcon="file-text">
+      <SeekerHeaderWrapper
+        headerTitle="My Applications"
+        leftIcon="file-text"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={['#FCA311']}
+            tintColor="#FCA311"
+          />
+        }>
       <View style={styles.container}>
         {/* Header Section */}
         <View style={styles.headerSection}>
@@ -308,44 +321,28 @@ const SeekerApplication: React.FC = () => {
             </Typography>
           </View>
         ) : (
-          <FlatList
-            data={data.applications}
-            keyExtractor={item => item._id}
-            renderItem={renderItem}
-            contentContainerStyle={[
-              styles.listContent,
-              {paddingBottom: tabBarHeight + 16},
-            ]}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-                colors={['#FCA311']}
-                tintColor="#FCA311"
-              />
-            }
-            onEndReached={() => {
-              if (data.hasMore && !isFetching) {
-                setPage(prev => prev + 1);
-              }
-            }}
-            onEndReachedThreshold={0.4}
-            ListFooterComponent={
-              isFetching && page > 1 ? (
+          <View style={styles.listContainer}>
+            <View style={[styles.listContent, {paddingBottom: tabBarHeight + 16}]}>
+              {data.applications.map(item => (
+                <View key={item._id}>
+                  {renderItem({item})}
+                </View>
+              ))}
+              {isFetching && page > 1 && (
                 <View style={styles.footerLoader}>
                   <ActivityIndicator size="small" color="#FCA311" />
                   <Typography style={styles.loadingText}>Loading more...</Typography>
                 </View>
-              ) : !data.hasMore && data.applications.length > 0 ? (
+              )}
+              {!data.hasMore && data.applications.length > 0 && (
                 <View style={styles.endContainer}>
                   <Typography style={styles.endText}>— End of list —</Typography>
-    </View>
-              ) : null
-            }
-            showsVerticalScrollIndicator={false}
-          />
+                </View>
+              )}
+            </View>
+          </View>
         )}
-      </View>
+    </View>
     </SeekerHeaderWrapper>
       <ConfirmationDialog
         visible={withdrawDialog.visible}
@@ -425,6 +422,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#374151',
     fontWeight: '600',
+  },
+  listContainer: {
+    flex: 1,
   },
   listContent: {
     paddingTop: 8,

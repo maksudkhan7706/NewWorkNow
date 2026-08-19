@@ -22,6 +22,8 @@ interface DrawerHeaderWrapperProps {
   showProfileIcon?: boolean; // Show/hide profile icon on right side
   refreshControl?: React.ReactElement;
   onBackPress?: () => void;
+  // Disable ScrollView wrapper (for screens that handle their own scrolling)
+  disableScrollView?: boolean;
 }
 
 export default function DrawerHeaderWrapper({
@@ -32,6 +34,7 @@ export default function DrawerHeaderWrapper({
   showProfileIcon = true,
   refreshControl,
   onBackPress,
+  disableScrollView = false,
 }: DrawerHeaderWrapperProps) {
   const navigation: any = useNavigation();
 
@@ -89,13 +92,19 @@ export default function DrawerHeaderWrapper({
           </TouchableOpacity>
         )}
       </View>
-      <ScrollView
-        contentContainerStyle={styles.scrollContentContainer}
-        showsVerticalScrollIndicator={false}
-        nestedScrollEnabled={true}
-        refreshControl={refreshControl}>
-        {children}
-      </ScrollView>
+      {disableScrollView ? (
+        <View style={styles.scrollContentContainer}>
+          {children}
+        </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.scrollContentContainer}
+          showsVerticalScrollIndicator={false}
+          nestedScrollEnabled={true}
+          refreshControl={refreshControl}>
+          {children}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

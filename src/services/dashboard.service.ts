@@ -115,8 +115,24 @@ export const dashboardApiSlice = apiSlice.injectEndpoints({
       transformResponse: (response: {data: SeekerApplicationsResponse}, _, arg) => {
         const {applications, total} = response.data;
         const fetchedSoFar = arg.page * arg.limit;
+        // Transform backend response to match mobile app structure
+        const transformedApplications = applications.map((app: any) => ({
+          _id: app.id || app._id,
+          jobId: app.job
+            ? {
+                _id: app.job.id || app.job._id,
+                jobTitle: app.job.title || app.job.jobTitle,
+                jobWorkLocation: app.job.location || app.job.workLocation || app.job.jobWorkLocation,
+                jobAmount: app.job.amount || app.job.jobAmount,
+                jobPaymentType: app.job.paymentType || app.job.jobPaymentType || 'hour',
+              }
+            : app.jobId, // Fallback to original if structure is different
+          status: app.applicationStatus || app.status,
+          appliedAt: app.appliedAt || app.createdAt,
+          coverLetter: app.coverLetter,
+        }));
         return {
-          applications,
+          applications: transformedApplications,
           hasMore: fetchedSoFar < total,
         };
       },

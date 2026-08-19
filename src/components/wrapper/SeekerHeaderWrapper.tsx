@@ -7,6 +7,8 @@ import {
   StyleSheet,
   Platform,
   StatusBar,
+  RefreshControl,
+  RefreshControlProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrawerActions, useNavigation } from '@react-navigation/native';
@@ -30,6 +32,12 @@ interface SeekerHeaderWrapperProps {
   showProfileIcon?: boolean; // Show/hide profile icon on right side
   rightIconSource?: any;
   onRightIconPress?: () => void;
+  // Refresh control
+  refreshControl?: React.ReactElement<RefreshControlProps>;
+  // Scroll handler for pagination
+  onScroll?: (event: any) => void;
+  // Disable ScrollView wrapper (for screens that handle their own scrolling)
+  disableScrollView?: boolean;
 }
 
 export default function SeekerHeaderWrapper({
@@ -47,6 +55,12 @@ export default function SeekerHeaderWrapper({
   showProfileIcon = true,
   rightIconSource = require('@/assets/images/userAvatar.png'),
   onRightIconPress,
+  // refresh
+  refreshControl,
+  // scroll
+  onScroll,
+  // disable scroll view
+  disableScrollView = false,
 }: SeekerHeaderWrapperProps) {
   const navigation: any = useNavigation();
   const {data: unreadData} = useGetUnreadCountQuery(undefined, {
@@ -149,11 +163,21 @@ export default function SeekerHeaderWrapper({
       </View>
 
       {/* Content */}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContentContainer}>
-        {children}
-      </ScrollView>
+      {disableScrollView ? (
+        <View style={styles.scrollContentContainer}>
+          {children}
+        </View>
+      ) : (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContentContainer}
+          nestedScrollEnabled={true}
+          refreshControl={refreshControl}
+          onScroll={onScroll}
+          scrollEventThrottle={400}>
+          {children}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

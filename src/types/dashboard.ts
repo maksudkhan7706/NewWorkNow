@@ -84,7 +84,7 @@ export interface SeekerApplication {
     jobWorkLocation: string;
     jobAmount: number;
     jobPaymentType: string;
-  };
+  } | string; // Can be object (populated) or string (just ID)
   status: string;
   appliedAt: string;
   coverLetter?: string;

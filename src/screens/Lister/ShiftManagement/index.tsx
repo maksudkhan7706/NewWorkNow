@@ -1,4 +1,4 @@
-import React, {useState, useRef} from 'react';
+import React, {useState, useRef, useEffect} from 'react';
 import {
   View,
   StyleSheet,
@@ -10,6 +10,7 @@ import {
   findNodeHandle,
   Dimensions,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import {NavigationProp} from '@react-navigation/native';
@@ -38,19 +39,32 @@ const ShiftManagement: React.FC = () => {
   const [search, setSearch] = useState('');
 
   // API hook
-  const {data, isFetching, refetch} = useFetchShiftsQuery({
-    page,
-    limit: 10,
-    search: search || undefined,
-  });
+  const {data, isFetching, refetch} = useFetchShiftsQuery(
+    {
+      page: page || 1,
+      limit: 10,
+      search: search || undefined,
+    },
+    {
+      // Force refetch when arguments change (including page)
+      refetchOnMountOrArgChange: true,
+    },
+  );
 
   const [refreshing, setRefreshing] = useState(false);
 
-  // Refetch data when screen comes into focus
+  // Reset page when search changes
+  useEffect(() => {
+    dispatch(setPage(1));
+  }, [search, dispatch]);
+
+  // Refetch data when screen comes into focus (only if on page 1)
   useFocusEffect(
     React.useCallback(() => {
-      refetch();
-    }, [refetch]),
+      if (page === 1) {
+        refetch();
+      }
+    }, [refetch, page]),
   );
 
   const handleRefresh = async () => {
@@ -285,7 +299,11 @@ const ShiftManagement: React.FC = () => {
   const isSmallScreen = screenWidth < 375;
 
   return (
-    <DrawerHeaderWrapper headerTitle="Shift Management" leftIcon="clock">
+    <DrawerHeaderWrapper 
+      headerTitle="Shift Management" 
+      leftIcon="clock"
+      disableScrollView={true}
+    >
       <View style={styles.container}>
         <View style={styles.headerSection}>
           <Typography style={styles.heading}>Shift Listings</Typography>
@@ -337,7 +355,11 @@ const ShiftManagement: React.FC = () => {
           data={filteredData ?? []}
           renderItem={renderItem}
           keyExtractor={item => item._id}
-          onEndReached={data?.hasMore ? loadMore : undefined}
+          onEndReached={() => {
+            if (data?.hasMore && !isFetching) {
+              loadMore();
+            }
+          }}
           onEndReachedThreshold={0.4}
           contentContainerStyle={[
             styles.listContent,

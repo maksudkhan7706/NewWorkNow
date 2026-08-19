@@ -290,7 +290,10 @@ const JobManagement: React.FC = () => {
 
   return (
     <>
-      <DrawerHeaderWrapper headerTitle="Job Management" leftIcon="briefcase">
+      <DrawerHeaderWrapper 
+        headerTitle="Job Management" 
+        leftIcon="briefcase"
+        disableScrollView={true}>
       <View style={styles.container}>
         <View style={styles.headerSection}>
           <Typography style={styles.heading}>Job Listings</Typography>

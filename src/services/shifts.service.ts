@@ -43,24 +43,43 @@ export const shiftApiSlice = apiSlice.injectEndpoints({
       },
 
       serializeQueryArgs: ({endpointName, queryArgs}) =>
-        `${endpointName}-${queryArgs.search ?? ''}-${queryArgs.jobId ?? ''}-${queryArgs.page}`,
+        `${endpointName}-${queryArgs.search ?? ''}-${queryArgs.jobId ?? ''}`,
 
       merge: (currentCache, newCache, {arg}) => {
-        if (arg.page === 1) {
-          currentCache.shifts = newCache.shifts;
+        if (arg.page === 1 || !currentCache.shifts) {
+          // Reset for page 1 or if cache is empty
+          currentCache.shifts = [...(newCache.shifts || [])];
         } else {
-          currentCache.shifts.push(...newCache.shifts);
+          // Append new shifts to existing ones (avoid duplicates)
+          if (!currentCache.shifts) {
+            currentCache.shifts = [];
+          }
+          const existingIds = new Set(currentCache.shifts.map(s => s._id));
+          const newShifts = (newCache.shifts || []).filter(
+            shift => !existingIds.has(shift._id)
+          );
+          currentCache.shifts.push(...newShifts);
         }
         currentCache.hasMore = newCache.hasMore;
       },
 
       forceRefetch({currentArg, previousArg}) {
         if (!previousArg) return true;
-        return (
-          currentArg?.search !== previousArg?.search ||
-          currentArg?.jobId !== previousArg?.jobId
-        );
+        // Always refetch when page changes
+        if (currentArg?.page !== previousArg?.page) {
+          return true;
+        }
+        // Also refetch if search or jobId changes
+        if (currentArg?.search !== previousArg?.search) {
+          return true;
+        }
+        if (currentArg?.jobId !== previousArg?.jobId) {
+          return true;
+        }
+        return false;
       },
+      // Keep unused data to allow merge to work across pages
+      keepUnusedDataFor: 60,
     }),
 
     getShiftDetails: builder.query<ShiftDetails, string>({
@@ -125,7 +144,7 @@ export const shiftApiSlice = apiSlice.injectEndpoints({
 
     // Seeker Shift Operations
     getSeekerShifts: builder.query<
-      {shifts: SeekerShiftItem[]; hasMore: boolean},
+      {shifts: SeekerShiftItem[]; hasMore: boolean; total?: number},
       {
         status: 'upcoming' | 'applied' | 'shortlisted' | 'completed';
         page?: number;
@@ -142,8 +161,44 @@ export const shiftApiSlice = apiSlice.injectEndpoints({
         return {
           shifts,
           hasMore: fetchedSoFar < total,
+          total, // Include total for merge calculation
         };
       },
+      serializeQueryArgs: ({endpointName, queryArgs}) =>
+        `${endpointName}-${queryArgs.status}`,
+      merge: (currentCache, newCache, {arg}) => {
+        if (arg.page === 1) {
+          // Reset for page 1
+          currentCache.shifts = newCache.shifts;
+          currentCache.total = newCache.total;
+          currentCache.hasMore = newCache.hasMore;
+        } else {
+          // Append new shifts to existing ones
+          if (!currentCache.shifts) {
+            currentCache.shifts = [];
+          }
+          currentCache.shifts.push(...newCache.shifts);
+          currentCache.total = newCache.total || currentCache.total;
+          // Recalculate hasMore based on accumulated shifts
+          const totalFetched = currentCache.shifts.length;
+          currentCache.hasMore = totalFetched < (currentCache.total || 0);
+        }
+      },
+      // Force refetch when page changes - this ensures API calls are made
+      forceRefetch({currentArg, previousArg}) {
+        if (!previousArg) return true;
+        // Always refetch when page changes
+        if (currentArg?.page !== previousArg?.page) {
+          return true;
+        }
+        // Also refetch if status changes
+        if (currentArg?.status !== previousArg?.status) {
+          return true;
+        }
+        return false;
+      },
+      // Keep unused data to allow merge to work across pages
+      keepUnusedDataFor: 60,
     }),
 
     getSeekerShiftDetails: builder.query<ShiftDetails, string>({

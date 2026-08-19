@@ -1,5 +1,5 @@
 // screens/ProfileScreen.tsx
-import React, {useState, useEffect} from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -12,24 +12,24 @@ import {
   Linking,
   Platform,
 } from 'react-native';
-import {showSuccessToast, showErrorToast, showInfoToast} from '@/utils/toast';
-import {useNavigation, useFocusEffect} from '@react-navigation/native';
-import type {NavigationProp} from '@react-navigation/native';
-import {RootStackParamList} from '@/utils/intefaces';
-import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
+import { showSuccessToast, showErrorToast, showInfoToast } from '@/utils/toast';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import type { NavigationProp } from '@react-navigation/native';
+import { RootStackParamList } from '@/utils/intefaces';
+import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 // Note: Install react-native-document-picker for file upload: npm install react-native-document-picker
 // import * as DocumentPicker from 'react-native-document-picker';
 import Typography from '@/components/ui/Typography';
 import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
-import {useConfirmationDialog} from '@/hooks/useConfirmationDialog';
+import { useConfirmationDialog } from '@/hooks/useConfirmationDialog';
 import Feather from 'react-native-vector-icons/Feather';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import SeekerHeaderWrapper from '@/components/wrapper/SeekerHeaderWrapper';
 import DrawerHeaderWrapper from '@/components/wrapper/DrawerHeaderWrapper';
-import {useDispatch, useSelector} from 'react-redux';
-import {selectUserDetails} from '@/store/slices/user.selector';
-import {UserRoleList, Role, EducationLevelLabels} from '@/types/app';
-import {userLogout, setUserDetails} from '@/store/slices/user.slice';
+import { useDispatch, useSelector } from 'react-redux';
+import { selectUserDetails } from '@/store/slices/user.selector';
+import { UserRoleList, Role, EducationLevelLabels } from '@/types/app';
+import { userLogout, setUserDetails } from '@/store/slices/user.slice';
 import {
   useUpdateSeekerWorkExperienceMutation,
   useUpdateSeekerAvailabilityMutation,
@@ -44,8 +44,8 @@ import {
   useGetMyResumesQuery,
   useDeleteResumeMutation,
 } from '@/services/resume.service';
-import {useGetProfileQuery} from '@/services/user.Service';
-import {Resume} from '@/types/resume';
+import { useGetProfileQuery } from '@/services/user.Service';
+import { Resume } from '@/types/resume';
 
 export default function ProfileScreen() {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
@@ -56,11 +56,11 @@ export default function ProfileScreen() {
   // Determine user role early
   const isSeeker = userDetails?.role === Role.GigSeeker;
   const isLister = userDetails?.role === Role.GigLister;
-  
+
   // Check if we're in tabs navigator (for Seekers)
   const parentState = navigation.getParent()?.getState();
   const isInTabs = isSeeker && parentState?.type === 'tab';
-  
+
   // Determine if we should show back button
   // Show back button if:
   // 1. We can go back (navigation.canGoBack())
@@ -69,11 +69,11 @@ export default function ProfileScreen() {
   const canGoBack = navigation.canGoBack();
   const isOnProfileTab = isInTabs && parentState?.routes?.[parentState.index]?.name === 'Profile';
   const shouldShowBackButton = canGoBack && !isOnProfileTab;
-  
+
   // Get tab bar height - use Platform constant as fallback
   // Hook must be called unconditionally, but we'll use fallback if not in tabs
   const DEFAULT_TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 85 : 65;
-  
+
   // Always call hook unconditionally (React requirement)
   // It may throw if not in tab navigator, so we check navigation state first
   let tabBarHeightRaw: number;
@@ -83,14 +83,14 @@ export default function ProfileScreen() {
     // If hook throws, use default height only if in tabs
     tabBarHeightRaw = isInTabs ? DEFAULT_TAB_BAR_HEIGHT : 0;
   }
-  
+
   // Use the hook value if in tabs and valid, otherwise use calculated value
-  const tabBarHeight = isInTabs && tabBarHeightRaw > 0 
-    ? tabBarHeightRaw 
+  const tabBarHeight = isInTabs && tabBarHeightRaw > 0
+    ? tabBarHeightRaw
     : (isInTabs ? DEFAULT_TAB_BAR_HEIGHT : 0);
 
   // Fetch user profile to get latest data
-  const {data: profileData, refetch: refetchProfile} = useGetProfileQuery();
+  const { data: profileData, refetch: refetchProfile } = useGetProfileQuery();
 
   // Refetch profile data when screen comes into focus
   useFocusEffect(
@@ -113,25 +113,25 @@ export default function ProfileScreen() {
   const [identityDocument, setIdentityDocument] = useState('');
 
   // Get options
-  const {educationOptions} = useOptions();
+  const { educationOptions } = useOptions();
 
   // Seeker-specific mutations (only used when isSeeker is true)
-  const [updateWorkExperience, {isLoading: isUpdatingExperience}] =
+  const [updateWorkExperience, { isLoading: isUpdatingExperience }] =
     useUpdateSeekerWorkExperienceMutation();
-  const [updateEducation, {isLoading: isUpdatingEducation}] =
+  const [updateEducation, { isLoading: isUpdatingEducation }] =
     useUpdateSeekerEducationMutation();
-  const [updateAvailability, {isLoading: isUpdatingAvailability}] =
+  const [updateAvailability, { isLoading: isUpdatingAvailability }] =
     useUpdateSeekerAvailabilityMutation();
-  const [updateWorkLocation, {isLoading: isUpdatingLocation}] =
+  const [updateWorkLocation, { isLoading: isUpdatingLocation }] =
     useUpdateSeekerWorkLocationMutation();
-  const [updateIdentity, {isLoading: isUpdatingIdentity}] =
+  const [updateIdentity, { isLoading: isUpdatingIdentity }] =
     useUpdateSeekerIdentityMutation();
-  const [uploadResume, {isLoading: isUploadingResume}] = useUploadResumeMutation();
-  const [deleteResume, {isLoading: isDeletingResume}] = useDeleteResumeMutation();
+  const [uploadResume, { isLoading: isUploadingResume }] = useUploadResumeMutation();
+  const [deleteResume, { isLoading: isDeletingResume }] = useDeleteResumeMutation();
 
   // Fetch resumes (only for seekers)
-  const {data: resumes, refetch: refetchResumes, isLoading: isLoadingResumes} =
-    useGetMyResumesQuery(undefined, {skip: !isSeeker});
+  const { data: resumes, refetch: refetchResumes, isLoading: isLoadingResumes } =
+    useGetMyResumesQuery(undefined, { skip: !isSeeker });
 
   // Initialize form data from profile
   useEffect(() => {
@@ -332,15 +332,15 @@ export default function ProfileScreen() {
 
   // Seeker tabs
   const seekerTabs = [
-    {id: 'overview' as const, label: 'Overview'},
-    {id: 'resume' as const, label: 'Resume'},
-    {id: 'skills' as const, label: 'Skills & Experience'},
-    {id: 'preferences' as const, label: 'Preferences'},
+    { id: 'overview' as const, label: 'Overview' },
+    { id: 'resume' as const, label: 'Resume' },
+    { id: 'skills' as const, label: 'Skills & Experience' },
+    { id: 'preferences' as const, label: 'Preferences' },
   ];
 
   // Lister tabs (simpler)
   const listerTabs = [
-    {id: 'overview' as const, label: 'Overview'},
+    { id: 'overview' as const, label: 'Overview' },
   ];
 
   const renderOverviewTab = () => (
@@ -550,7 +550,7 @@ export default function ProfileScreen() {
                 <View key={stars} style={styles.ratingRow}>
                   <Typography style={styles.ratingStars}>{stars}</Typography>
                   <View style={styles.progressBar}>
-                    <View style={[styles.progressFill, {width: '0%'}]} />
+                    <View style={[styles.progressFill, { width: '0%' }]} />
                   </View>
                   <Typography style={styles.ratingPercent}>0%</Typography>
                 </View>
@@ -905,176 +905,176 @@ export default function ProfileScreen() {
   // Render profile content
   const renderProfileContent = () => (
     <>
-        {/* Profile Header */}
-        <View style={styles.headerCard}>
-          <View style={styles.avatarContainer}>
-            <Typography style={styles.avatarText}>
-              {userDetails?.first_name?.charAt(0)?.toUpperCase() || 'U'}
-            </Typography>
-          </View>
-          <View style={styles.userInfo}>
-            <Typography style={styles.userName}>
-              {`${userDetails?.first_name ?? ''} ${userDetails?.last_name ?? ''}`.trim() ||
-                'User'}
-            </Typography>
-            <Typography style={styles.userRole}>
-              {userDetails ? UserRoleList[userDetails.role] : 'User'}
-            </Typography>
-            {profileData?.createdAt && (
-              <Typography style={styles.userJoined}>
-                Joined {new Date(profileData.createdAt).getFullYear()}
-              </Typography>
-            )}
-            <Typography style={styles.userEmail}>{userDetails?.email ?? 'N/A'}</Typography>
-            {userDetails?.phone_number && (
-              <Typography style={styles.userPhone}>{userDetails.phone_number}</Typography>
-            )}
-          </View>
+      {/* Profile Header */}
+      <View style={styles.headerCard}>
+        <View style={styles.avatarContainer}>
+          <Typography style={styles.avatarText}>
+            {userDetails?.first_name?.charAt(0)?.toUpperCase() || 'U'}
+          </Typography>
         </View>
+        <View style={styles.userInfo}>
+          <Typography style={styles.userName}>
+            {`${userDetails?.first_name ?? ''} ${userDetails?.last_name ?? ''}`.trim() ||
+              'User'}
+          </Typography>
+          <Typography style={styles.userRole}>
+            {userDetails ? UserRoleList[userDetails.role] : 'User'}
+          </Typography>
+          {profileData?.createdAt && (
+            <Typography style={styles.userJoined}>
+              Joined {new Date(profileData.createdAt).getFullYear()}
+            </Typography>
+          )}
+          <Typography style={styles.userEmail}>{userDetails?.email ?? 'N/A'}</Typography>
+          {userDetails?.phone_number && (
+            <Typography style={styles.userPhone}>{userDetails.phone_number}</Typography>
+          )}
+        </View>
+      </View>
 
-        {/* Tabs - Only show for Seekers */}
-        {isSeeker && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tabsContainer}>
-            {seekerTabs.map(tab => (
-              <TouchableOpacity
-                key={tab.id}
-                style={[styles.tabButton, activeTab === tab.id && styles.activeTabButton]}
-                onPress={() => setActiveTab(tab.id)}
-                activeOpacity={0.7}>
-                <Typography
-                  style={[styles.tabText, activeTab === tab.id && styles.activeTabText]}>
-                  {tab.label}
-                </Typography>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        )}
+      {/* Tabs - Only show for Seekers */}
+      {isSeeker && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabsContainer}>
+          {seekerTabs.map(tab => (
+            <TouchableOpacity
+              key={tab.id}
+              style={[styles.tabButton, activeTab === tab.id && styles.activeTabButton]}
+              onPress={() => setActiveTab(tab.id)}
+              activeOpacity={0.7}>
+              <Typography
+                style={[styles.tabText, activeTab === tab.id && styles.activeTabText]}>
+                {tab.label}
+              </Typography>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
 
-        {/* Tab Content - Role-based */}
-        {isSeeker && (
-          <>
-            {activeTab === 'overview' && renderOverviewTab()}
-            {activeTab === 'resume' && renderResumeTab()}
-            {activeTab === 'skills' && renderSkillsTab()}
-            {activeTab === 'preferences' && renderPreferencesTab()}
-          </>
-        )}
+      {/* Tab Content - Role-based */}
+      {isSeeker && (
+        <>
+          {activeTab === 'overview' && renderOverviewTab()}
+          {activeTab === 'resume' && renderResumeTab()}
+          {activeTab === 'skills' && renderSkillsTab()}
+          {activeTab === 'preferences' && renderPreferencesTab()}
+        </>
+      )}
 
-        {/* Lister Overview - Simplified */}
-        {isLister && renderListerOverview()}
+      {/* Lister Overview - Simplified */}
+      {isLister && renderListerOverview()}
 
-        {/* Quick Links */}
-        {isSeeker && (
-          <View style={styles.sectionCard}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionIconContainer}>
-                <Feather name="link" size={20} color="#FCA311" />
-              </View>
-              <Typography style={styles.sectionTitle}>Quick Links</Typography>
-            </View>
-            <View style={styles.sectionContent}>
-              {/* Saved Searches */}
-              <TouchableOpacity
-                style={styles.actionRow}
-                activeOpacity={0.7}
-                onPress={() => {
-                  const parent = navigation.getParent();
-                  if (parent) {
-                    parent.navigate('SavedSearches');
-                  } else {
-                    navigation.navigate('SavedSearches');
-                  }
-                }}>
-                <View style={styles.actionIconContainer}>
-                  <Feather name="bookmark" size={18} color="#FCA311" />
-                </View>
-                <Typography style={styles.actionLabel}>Saved Searches</Typography>
-                <Feather name="chevron-right" size={18} color="#9CA3AF" />
-              </TouchableOpacity>
-
-              {/* Notifications */}
-              <TouchableOpacity
-                style={styles.actionRow}
-                activeOpacity={0.7}
-                onPress={() => {
-                  const parent = navigation.getParent();
-                  if (parent) {
-                    parent.navigate('Notifications');
-                  } else {
-                    navigation.navigate('Notifications');
-                  }
-                }}>
-                <View style={styles.actionIconContainer}>
-                  <Feather name="bell" size={18} color="#FCA311" />
-                </View>
-                <Typography style={styles.actionLabel}>Notifications</Typography>
-                <Feather name="chevron-right" size={18} color="#9CA3AF" />
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {/* Account Actions */}
+      {/* Quick Links */}
+      {isSeeker && (
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionIconContainer}>
-              <Feather name="settings" size={20} color="#FCA311" />
+              <Feather name="link" size={20} color="#FCA311" />
             </View>
-            <Typography style={styles.sectionTitle}>Account Actions</Typography>
+            <Typography style={styles.sectionTitle}>Quick Links</Typography>
           </View>
           <View style={styles.sectionContent}>
-            {/* Update Profile */}
+            {/* Saved Searches */}
             <TouchableOpacity
               style={styles.actionRow}
               activeOpacity={0.7}
               onPress={() => {
-                // Navigate to UpdateProfile in parent stack navigator
                 const parent = navigation.getParent();
                 if (parent) {
-                  // We're in tabs, navigate via parent stack
-                  parent.navigate('UpdateProfile');
+                  parent.navigate('SavedSearches');
                 } else {
-                  // Direct navigation if accessed from stack
-                  navigation.navigate('UpdateProfile');
+                  navigation.navigate('SavedSearches');
                 }
               }}>
               <View style={styles.actionIconContainer}>
-                <Feather name="user" size={18} color="#FCA311" />
+                <Feather name="bookmark" size={18} color="#FCA311" />
               </View>
-              <Typography style={styles.actionLabel}>Update Profile</Typography>
+              <Typography style={styles.actionLabel}>Saved Searches</Typography>
               <Feather name="chevron-right" size={18} color="#9CA3AF" />
             </TouchableOpacity>
 
-            {/* Divider */}
-            <View style={styles.divider} />
-
-            {/* Delete Account */}
+            {/* Notifications */}
             <TouchableOpacity
               style={styles.actionRow}
               activeOpacity={0.7}
-              onPress={handleDeleteAccount}>
-              <View style={[styles.actionIconContainer, styles.destructiveIconContainer]}>
-                <MaterialCommunityIcons name="delete-outline" size={18} color="#EF4444" />
-              </View>
-              <Typography style={[styles.actionLabel, styles.destructiveLabel]}>
-                Delete Account
-              </Typography>
-              <Feather name="chevron-right" size={18} color="#9CA3AF" />
-            </TouchableOpacity>
-
-            {/* Logout */}
-            <TouchableOpacity style={styles.actionRow} activeOpacity={0.7} onPress={handleLogout}>
+              onPress={() => {
+                const parent = navigation.getParent();
+                if (parent) {
+                  parent.navigate('Notifications');
+                } else {
+                  navigation.navigate('Notifications');
+                }
+              }}>
               <View style={styles.actionIconContainer}>
-                <Feather name="log-out" size={18} color="#6B7280" />
+                <Feather name="bell" size={18} color="#FCA311" />
               </View>
-              <Typography style={styles.actionLabel}>Logout</Typography>
+              <Typography style={styles.actionLabel}>Notifications</Typography>
               <Feather name="chevron-right" size={18} color="#9CA3AF" />
             </TouchableOpacity>
           </View>
         </View>
+      )}
+
+      {/* Account Actions */}
+      <View style={styles.sectionCard}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionIconContainer}>
+            <Feather name="settings" size={20} color="#FCA311" />
+          </View>
+          <Typography style={styles.sectionTitle}>Account Actions</Typography>
+        </View>
+        <View style={styles.sectionContent}>
+          {/* Update Profile */}
+          <TouchableOpacity
+            style={styles.actionRow}
+            activeOpacity={0.7}
+            onPress={() => {
+              // Navigate to UpdateProfile in parent stack navigator
+              const parent = navigation.getParent();
+              if (parent) {
+                // We're in tabs, navigate via parent stack
+                parent.navigate('UpdateProfile');
+              } else {
+                // Direct navigation if accessed from stack
+                navigation.navigate('UpdateProfile');
+              }
+            }}>
+            <View style={styles.actionIconContainer}>
+              <Feather name="user" size={18} color="#FCA311" />
+            </View>
+            <Typography style={styles.actionLabel}>Update Profile</Typography>
+            <Feather name="chevron-right" size={18} color="#9CA3AF" />
+          </TouchableOpacity>
+
+          {/* Divider */}
+          <View style={styles.divider} />
+
+          {/* Delete Account */}
+          <TouchableOpacity
+            style={styles.actionRow}
+            activeOpacity={0.7}
+            onPress={handleDeleteAccount}>
+            <View style={[styles.actionIconContainer, styles.destructiveIconContainer]}>
+              <MaterialCommunityIcons name="delete-outline" size={18} color="#EF4444" />
+            </View>
+            <Typography style={[styles.actionLabel, styles.destructiveLabel]}>
+              Delete Account
+            </Typography>
+            <Feather name="chevron-right" size={18} color="#9CA3AF" />
+          </TouchableOpacity>
+
+          {/* Logout */}
+          <TouchableOpacity style={styles.actionRow} activeOpacity={0.7} onPress={handleLogout}>
+            <View style={styles.actionIconContainer}>
+              <Feather name="log-out" size={18} color="#6B7280" />
+            </View>
+            <Typography style={styles.actionLabel}>Logout</Typography>
+            <Feather name="chevron-right" size={18} color="#9CA3AF" />
+          </TouchableOpacity>
+        </View>
+      </View>
     </>
   );
 
@@ -1091,7 +1091,7 @@ export default function ProfileScreen() {
           <ScrollView
             style={styles.container}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={[styles.scrollContent, {paddingBottom: tabBarHeight + 32}]}>
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: tabBarHeight + 32 }]}>
             <View style={styles.content}>
               {renderProfileContent()}
             </View>
@@ -1130,15 +1130,15 @@ export default function ProfileScreen() {
   // For Lister, use DrawerHeaderWrapper
   return (
     <>
-      <DrawerHeaderWrapper 
-        headerTitle="Profile" 
-        leftIcon={shouldShowBackButton ? undefined : "user"} 
+      <DrawerHeaderWrapper
+        headerTitle="Profile"
+        leftIcon={shouldShowBackButton ? undefined : "user"}
         showBackButton={shouldShowBackButton}
         showProfileIcon={false}>
         <ScrollView
           style={styles.container}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.scrollContent, {paddingBottom: 32}]}>
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 32 }]}>
           <View style={styles.content}>
             {renderProfileContent()}
           </View>
@@ -1206,7 +1206,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
     shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 3,
@@ -1296,7 +1296,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
     shadowColor: '#000',
-    shadowOffset: {width: 0, height: 1},
+    shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 6,
     elevation: 2,
@@ -1390,7 +1390,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     gap: 8,
     shadowColor: '#FCA311',
-    shadowOffset: {width: 0, height: 4},
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,
@@ -1417,7 +1417,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#FCA311',
-    shadowOffset: {width: 0, height: 2},
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 2,
@@ -1456,7 +1456,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     gap: 8,
     shadowColor: '#FCA311',
-    shadowOffset: {width: 0, height: 4},
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,

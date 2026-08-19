@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useState, useEffect} from 'react';
 import {
   StyleSheet,
   View,
@@ -9,9 +9,10 @@ import {
   ScrollView,
   Dimensions,
 } from 'react-native';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import {NavigationProp} from '@react-navigation/native';
 import {useBottomTabBarHeight} from '@react-navigation/bottom-tabs';
+import {useDispatch, useSelector} from 'react-redux';
 import LinearGradient from 'react-native-linear-gradient';
 import SeekerHeaderWrapper from '@/components/wrapper/SeekerHeaderWrapper';
 import Typography from '@/components/ui/Typography';
@@ -20,6 +21,8 @@ import {useGetSeekerShiftsQuery} from '@/services/shifts.service';
 import {RootStackParamList} from '@/utils/intefaces';
 import {formatDate} from '@/utils/functions';
 import Feather from 'react-native-vector-icons/Feather';
+import {setPage, nextPage} from '@/store/slices/pagination.slice';
+import {selectCurrentPage} from '@/store/slices/pagination.selector';
 
 const statusMap = {
   'Upcoming': 'upcoming' as const,
@@ -31,16 +34,89 @@ const statusMap = {
 const SeekerShift = () => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const tabBarHeight = useBottomTabBarHeight();
+  const dispatch = useDispatch();
+  const page = useSelector(selectCurrentPage);
   const [activeTab, setActiveTab] = useState<'upcoming' | 'applied' | 'shortlisted' | 'completed'>('upcoming');
   const [showRightFade, setShowRightFade] = useState(false);
   const [showLeftFade, setShowLeftFade] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const scrollViewRef = React.useRef<ScrollView>(null);
+  const loadingMoreRef = React.useRef(false);
 
-  const {data, isLoading, refetch, isFetching} = useGetSeekerShiftsQuery({
+  const queryArgs = {
     status: activeTab,
-    page: 1,
-    limit: 50,
-  });
+    page: page || 1,
+    limit: 10,
+  };
+
+  const {data, isLoading, refetch, isFetching} = useGetSeekerShiftsQuery(
+    queryArgs,
+    {
+      // Force refetch when arguments change (including page)
+      refetchOnMountOrArgChange: true,
+    },
+  );
+
+  // Reset page when tab changes
+  useEffect(() => {
+    dispatch(setPage(1));
+  }, [activeTab, dispatch]);
+
+
+  // Refetch data when screen comes into focus (only if on page 1)
+  useFocusEffect(
+    React.useCallback(() => {
+      if (page === 1) {
+        refetch();
+      }
+    }, [refetch, page]),
+  );
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    dispatch(setPage(1));
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  // Use onScroll to detect when user scrolls near the end (for pagination)
+  const handleScroll = (event: any) => {
+    const {layoutMeasurement, contentOffset, contentSize} = event.nativeEvent;
+    const paddingToBottom = 400; // Trigger when 400px from bottom
+    const isCloseToBottom =
+      layoutMeasurement.height + contentOffset.y >=
+      contentSize.height - paddingToBottom;
+
+    if (
+      isCloseToBottom &&
+      data?.hasMore &&
+      !isFetching &&
+      !refreshing &&
+      !loadingMoreRef.current
+    ) {
+      loadingMoreRef.current = true;
+      loadMore();
+      // Reset after a delay to allow next page to load
+      setTimeout(() => {
+        loadingMoreRef.current = false;
+      }, 1000);
+    }
+  };
+
+  const loadMore = () => {
+    // Only load more if we're not already fetching and there's more data
+    if (!isFetching && !loadingMoreRef.current && data?.hasMore) {
+      loadingMoreRef.current = true;
+      dispatch(nextPage());
+      // Reset the ref after a short delay
+      setTimeout(() => {
+        loadingMoreRef.current = false;
+      }, 500);
+    }
+  };
 
   const tabs = ['Upcoming', 'Applied', 'Shortlisted', 'Completed'];
 
@@ -48,8 +124,22 @@ const SeekerShift = () => {
     <SeekerHeaderWrapper
       headerTitle="Shift Management"
       leftIcon="clock"
+      disableScrollView={true}
     >
-      <View style={styles.container}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={400}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={['#FCA311']}
+            tintColor="#FCA311"
+          />
+        }
+        contentContainerStyle={{flexGrow: 1}}>
+        <View style={styles.container}>
         {/* Tabs */}
         <View style={styles.tabsWrapper}>
           {showLeftFade && (
@@ -117,75 +207,78 @@ const SeekerShift = () => {
         </View>
 
         {/* Shift list */}
-        {isLoading ? (
+        {isLoading && page === 1 ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color="#FCA311" />
           </View>
+        ) : !data?.shifts || data.shifts.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Feather name="clock" size={64} color="#D1D5DB" />
+            <Typography style={styles.emptyText}>
+              No shifts found
+            </Typography>
+            <Typography style={styles.emptySubtext}>
+              {activeTab === 'upcoming'
+                ? 'You have no upcoming shifts'
+                : activeTab === 'completed'
+                ? 'You have no completed shifts'
+                : 'No shifts match this filter'}
+            </Typography>
+          </View>
         ) : (
-          <FlatList
-            data={data?.shifts || []}
-            keyExtractor={item => item._id || item.shiftId}
-            renderItem={({item}) => (
-              <TouchableOpacity
-                onPress={() =>
-                  navigation.navigate('SeekerShiftDetails', {
-                    shiftId: item._id || item.shiftId,
-                  })
-                }
-                activeOpacity={0.8}>
-                <ShiftCard
-                  title={item.jobId?.jobTitle || 'N/A'}
-                  name=""
-                  date={
-                    item.startDate
-                      ? formatDate(item.startDate)
-                      : 'Date TBD'
+          <View style={styles.listContainer}>
+            <View style={[styles.listContent, {paddingBottom: tabBarHeight + 16}]}>
+              {data.shifts.map((item) => (
+                <TouchableOpacity
+                  key={item._id || item.shiftId}
+                  onPress={() =>
+                    navigation.navigate('SeekerShiftDetails', {
+                      shiftId: item._id || item.shiftId,
+                    })
                   }
-                  time={
-                    item.startTime && item.endTime
-                      ? `${item.startTime} - ${item.endTime}`
-                      : 'Time TBD'
-                  }
-                  payment={`$${item.jobId?.jobAmount || 0}/${
-                    item.jobId?.jobPaymentType || 'hour'
-                  }`}
-                  location={item.jobId?.jobWorkLocation || 'Location TBD'}
-                  status={item.status || 'scheduled'}
-                  shiftId={item._id || item.shiftId}
-                />
-              </TouchableOpacity>
-            )}
-            contentContainerStyle={[
-              styles.listContent,
-              {paddingBottom: tabBarHeight + 16},
-            ]}
-            showsVerticalScrollIndicator={false}
-            refreshControl={
-              <RefreshControl
-                refreshing={isFetching}
-                onRefresh={refetch}
-                colors={['#FCA311']}
-                tintColor="#FCA311"
-              />
-            }
-            ListEmptyComponent={
-              <View style={styles.emptyContainer}>
-                <Feather name="clock" size={64} color="#D1D5DB" />
-                <Typography style={styles.emptyText}>
-                  No shifts found
-                </Typography>
-                <Typography style={styles.emptySubtext}>
-                  {activeTab === 'upcoming'
-                    ? 'You have no upcoming shifts'
-                    : activeTab === 'completed'
-                    ? 'You have no completed shifts'
-                    : 'No shifts match this filter'}
-                </Typography>
-              </View>
-            }
-          />
+                  activeOpacity={0.8}>
+                  <ShiftCard
+                    title={item.jobId?.jobTitle || 'N/A'}
+                    name=""
+                    date={
+                      item.startDate
+                        ? formatDate(item.startDate)
+                        : 'N/A'
+                    }
+                    time={
+                      item.startTime && item.endTime
+                        ? `${item.startTime} - ${item.endTime}`
+                        : item.startTime || 'N/A'
+                    }
+                    payment={`$${item.jobId?.jobAmount || 0}/${
+                      item.jobId?.jobPaymentType || 'hour'
+                    }`}
+                    location={item.jobId?.jobWorkLocation || item.location || 'N/A'}
+                    status={item.status || 'scheduled'}
+                    shiftId={item._id || item.shiftId}
+                  />
+                </TouchableOpacity>
+              ))}
+
+              {/* Loading indicator */}
+              {isFetching && page > 1 && (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="small" color="#FCA311" />
+                  <Typography style={styles.loadingText}>Loading more...</Typography>
+                </View>
+              )}
+
+              {/* End of list indicator */}
+              {!data.hasMore && data.shifts.length > 0 && (
+                <View style={styles.endContainer}>
+                  <Typography style={styles.endText}>— End of list —</Typography>
+                </View>
+              )}
+            </View>
+          </View>
         )}
       </View>
+      </ScrollView>
     </SeekerHeaderWrapper>
   );
 };
@@ -254,6 +347,9 @@ const styles = StyleSheet.create({
     color: '#374151',
     fontWeight: '600',
   },
+  listContainer: {
+    flex: 1,
+  },
   listContent: {
     paddingHorizontal: Dimensions.get('window').width < 375 ? 12 : 16,
     paddingTop: 8,
@@ -279,6 +375,26 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: 14,
     color: '#6B7280',
+    textAlign: 'center',
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 20,
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  endContainer: {
+    paddingVertical: 20,
+    alignItems: 'center',
+  },
+  endText: {
+    fontSize: 13,
+    color: '#9CA3AF',
     textAlign: 'center',
   },
 });

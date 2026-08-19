@@ -18,6 +18,7 @@ import InfoRow from '@/components/ui/InfoRow';
 import {useGetJobDetailsQuery} from '@/services/job.service';
 import {useLazyGetMatchScoreQuery} from '@/services/matching.service';
 import {useApplyForJobMutation} from '@/services/application.service';
+import {useGetSeekerApplicationsQuery} from '@/services/dashboard.service';
 import {formatDate} from '@/utils/functions';
 import {IndustryLabels, JobTypeLabels} from '@/types/app';
 import SeekerHeaderWrapper from '@/components/wrapper/SeekerHeaderWrapper';
@@ -38,6 +39,19 @@ const SeekerJobDetails: React.FC = () => {
   const [applyForJob, {isLoading: isApplying}] = useApplyForJobMutation();
   const applyDialog = useConfirmationDialog();
   const [matchScore, setMatchScore] = useState<number | null>(null);
+  
+  // Check if user has already applied for this job
+  const {data: applicationsData, refetch: refetchApplications} = useGetSeekerApplicationsQuery({
+    page: 1,
+    limit: 100,
+  }, {
+    skip: !jobId,
+  });
+  
+  const hasApplied = applicationsData?.applications?.some((app: any) => {
+    const appJobId = typeof app.jobId === 'object' ? app.jobId?._id : app.jobId;
+    return appJobId === jobId || appJobId?.toString() === jobId;
+  });
 
   useEffect(() => {
     if (jobId) {
@@ -64,6 +78,7 @@ const SeekerJobDetails: React.FC = () => {
           await applyForJob(jobId).unwrap();
           showSuccessToast('Application submitted successfully!');
           refetch();
+          refetchApplications(); // Refetch applications to update hasApplied status
         } catch (error: any) {
           showErrorToast('Failed to apply for job', error);
         }
@@ -99,7 +114,7 @@ const SeekerJobDetails: React.FC = () => {
 
   return (
     <>
-      <SeekerHeaderWrapper headerTitle="Job Details">
+      <SeekerHeaderWrapper headerTitle="Job Details" leftIcon="briefcase" showBackButton={true}>
       <ScrollView 
         style={styles.container} 
         showsVerticalScrollIndicator={false}
@@ -259,7 +274,7 @@ const SeekerJobDetails: React.FC = () => {
 
           {/* Action Buttons */}
           <View style={styles.actionsContainer}>
-            {!isJobClosed && (
+            {!isJobClosed && !hasApplied && (
               <TouchableOpacity
                 style={styles.applyButton}
                 onPress={handleApply}
@@ -274,6 +289,15 @@ const SeekerJobDetails: React.FC = () => {
                   </>
                 )}
               </TouchableOpacity>
+            )}
+            
+            {!isJobClosed && hasApplied && (
+              <View style={[styles.applyButton, styles.appliedButton]}>
+                <Feather name="check-circle" size={18} color="#059669" />
+                <Typography style={[styles.applyButtonText, styles.appliedButtonText]}>
+                  Already Applied
+                </Typography>
+              </View>
             )}
 
             {isJobClosed && listerUserId && (
@@ -474,13 +498,23 @@ const styles = StyleSheet.create({
     shadowOffset: {width: 0, height: 4},
     shadowOpacity: 0.3,
     shadowRadius: 8,
-    elevation: 4,
     gap: 8,
+    elevation: 4,
   },
   applyButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  appliedButton: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#059669',
+    shadowColor: '#059669',
+    shadowOpacity: 0.2,
+  },
+  appliedButtonText: {
+    color: '#059669',
   },
   rateButton: {
     backgroundColor: '#FCA311',

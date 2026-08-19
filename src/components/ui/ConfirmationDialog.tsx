@@ -142,13 +142,13 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
           style={[
             styles.dialog,
             {
-              transform: [{scale: scaleAnim}],
+              transform: [{ scale: scaleAnim }],
               opacity: opacityAnim,
             },
           ]}>
           <Pressable onPress={(e) => e.stopPropagation()}>
             {/* Icon */}
-            <View style={[styles.iconContainer, {backgroundColor: `${getIconColor()}15`}]}>
+            <View style={[styles.iconContainer, { backgroundColor: `${getIconColor()}15` }]}>
               <Feather name={getIconName() as any} size={32} color={getIconColor()} />
             </View>
 
@@ -172,7 +172,7 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
                 style={[
                   styles.button,
                   styles.confirmButton,
-                  {backgroundColor: getConfirmButtonColor()},
+                  { backgroundColor: getConfirmButtonColor() },
                   loading && styles.buttonDisabled,
                 ]}
                 onPress={handleConfirm}
@@ -232,6 +232,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
+    alignSelf: "center"
   },
   title: {
     fontSize: 20,

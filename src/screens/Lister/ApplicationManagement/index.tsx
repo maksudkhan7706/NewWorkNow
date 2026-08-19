@@ -175,7 +175,10 @@ const ApplicationManagement: React.FC = () => {
   const isSmallScreen = screenWidth < 375;
 
   return (
-    <DrawerHeaderWrapper headerTitle="Application Management" leftIcon="file-text">
+    <DrawerHeaderWrapper 
+      headerTitle="Application Management" 
+      leftIcon="file-text"
+      disableScrollView={true}>
       <View style={styles.container}>
         <View style={styles.headerSection}>
           <Typography style={styles.heading}>Application Listings</Typography>
